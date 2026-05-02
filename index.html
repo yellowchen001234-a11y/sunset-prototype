@@ -1,0 +1,1687 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<title>Sunset · Prototype · eSIM + VPN Flow</title>
+<script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+<script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+<style>
+  :root {
+    --sunset: #FF5A1F; --ink: #0C0C10; --cream: #FDF1DC; --peach: #FBDBC4;
+    --paper: #FBF7F0; --muted: #757069; --success: #99DD4B; --error: #FF5353;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: #1a1a1a; color: #fff; min-height: 100vh;
+    font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", "Noto Sans TC", sans-serif;
+    padding: 32px 16px 64px;
+    display: flex; flex-direction: column; align-items: center;
+  }
+  .head { max-width: 900px; margin: 0 auto 32px; text-align: center; }
+  .head h1 { font-family: "Mona Sans", system-ui; font-weight: 900; font-size: 40px; letter-spacing: -0.045em; line-height: 1; }
+  .head .dot { display: inline-block; width: 0.18em; height: 0.18em; border-radius: 50%; background: var(--sunset); margin-left: 0.08em; transform: translateY(0.14em); vertical-align: baseline; }
+  .head p { color: #aaa; margin-top: 12px; font-size: 13px; }
+  .head .meta { margin-top: 12px; color: #777; font-family: "JetBrains Mono", monospace; font-size: 10px; letter-spacing: 0.08em; }
+
+  .tabs {
+    display: flex; gap: 4px; padding: 4px;
+    background: rgba(255,255,255,0.06); border-radius: 100;
+    margin-bottom: 32px;
+  }
+  .tab {
+    padding: 10px 24px; border-radius: 100;
+    font-size: 13px; font-weight: 700; color: #aaa;
+    cursor: pointer; transition: all 200ms;
+    background: transparent; border: none; font-family: inherit;
+  }
+  .tab.active { background: var(--sunset); color: #fff; }
+  .tab:hover:not(.active) { color: #fff; }
+
+  .stage {
+    display: flex; align-items: center; gap: 32px;
+  }
+  .nav-btn {
+    width: 56px; height: 56px; border-radius: 28px;
+    background: rgba(255,255,255,0.08);
+    border: 1px solid rgba(255,255,255,0.12);
+    color: #fff; font-size: 20px; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    transition: all 200ms;
+  }
+  .nav-btn:hover { background: rgba(255,90,31,0.2); border-color: var(--sunset); }
+  .nav-btn:disabled { opacity: 0.3; cursor: not-allowed; }
+
+  .phone-wrap {
+    position: relative;
+    cursor: pointer;
+  }
+  .phone {
+    width: 360px; height: 780px;
+    border-radius: 48px;
+    border: 10px solid #0a0a0e;
+    background: var(--cream);
+    position: relative; overflow: hidden;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.5);
+    transition: transform 200ms;
+  }
+  .phone-wrap:hover .phone { transform: scale(1.02); box-shadow: 0 24px 70px rgba(255,90,31,0.2); }
+
+  .phone-hint {
+    position: absolute; bottom: -32px; left: 50%; transform: translateX(-50%);
+    font-size: 11px; color: var(--sunset); font-family: "JetBrains Mono", monospace;
+    letter-spacing: 0.16em; font-weight: 700; text-transform: uppercase;
+    white-space: nowrap; opacity: 0; transition: opacity 200ms;
+  }
+  .phone-wrap:hover .phone-hint { opacity: 1; }
+
+  .info-panel {
+    width: 240px; padding: 16px;
+    background: rgba(255,255,255,0.04); border-radius: 16px;
+    border: 1px solid rgba(255,255,255,0.06);
+  }
+  .info-panel .step {
+    font-family: "JetBrains Mono", monospace; font-size: 10px;
+    color: var(--sunset); letter-spacing: 0.16em; font-weight: 700;
+  }
+  .info-panel .name {
+    font-family: "Mona Sans", system-ui; font-weight: 900;
+    font-size: 22px; color: #fff; line-height: 1.1;
+    margin-top: 6px; letter-spacing: -0.025em;
+  }
+  .info-panel .desc {
+    font-size: 12px; color: #aaa; line-height: 1.6; margin-top: 12px;
+  }
+  .info-panel .progress {
+    margin-top: 16px; height: 4px; border-radius: 2px;
+    background: rgba(255,255,255,0.08); overflow: hidden;
+  }
+  .info-panel .progress-fill {
+    height: 100%; background: var(--sunset); border-radius: 2px;
+    transition: width 300ms;
+  }
+  .info-panel .progress-text {
+    margin-top: 8px; font-family: "JetBrains Mono", monospace; font-size: 10px;
+    color: #888; letter-spacing: 0.08em;
+  }
+
+  .flow-list {
+    margin-top: 48px; max-width: 1100px; width: 100%;
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+    gap: 8px;
+  }
+  .flow-item {
+    padding: 8px 10px; background: rgba(255,255,255,0.04);
+    border: 1px solid rgba(255,255,255,0.08);
+    border-radius: 10px; font-size: 11px; color: #888;
+    cursor: pointer; transition: all 150ms;
+    text-align: center;
+  }
+  .flow-item:hover { background: rgba(255,90,31,0.1); color: #fff; }
+  .flow-item.active {
+    background: var(--sunset); color: #fff; border-color: var(--sunset);
+    font-weight: 700;
+  }
+  .flow-item .num {
+    font-family: "JetBrains Mono", monospace; font-size: 9px; opacity: 0.7;
+  }
+</style>
+</head>
+<body>
+
+<div class="head">
+  <h1>Sunset Prototype<span class="dot"></span></h1>
+  <p>點手機螢幕 / 點下方步驟跳轉 / 按 ←→ 上下一步 · 兩條完整流程互動原型</p>
+  <div class="meta">CLICKABLE · ESIM PURCHASE · VPN CONNECTION · STEP NAVIGATION</div>
+</div>
+
+<div id="root"></div>
+
+<script type="text/babel">
+const C = { sunset: '#FF5A1F', ink: '#0C0C10', cream: '#FDF1DC', peach: '#FBDBC4', paper: '#FBF7F0', muted: '#757069', success: '#99DD4B', successTint: 'rgba(153,221,75,0.12)', error: '#FF5353' };
+
+// ─── Common building blocks ─────────────────────────────────────────
+const StatusBar = () => (
+  <div style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 44, display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0 24px', fontSize: 13, fontWeight: 600, color: C.ink, zIndex: 20 }}>
+    <span>9:41</span>
+    <div style={{ width: 84, height: 24, borderRadius: 12, background: C.ink }}/>
+    <div style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
+      <span style={{ fontSize: 11, fontFamily: 'JetBrains Mono, monospace' }}>5G</span>
+      <svg width="16" height="10" viewBox="0 0 16 10" fill={C.ink}><rect x="1" y="1" width="13" height="8" rx="1" fill="none" stroke={C.ink} strokeWidth="1"/><rect x="2" y="2" width="11" height="6"/></svg>
+    </div>
+  </div>
+);
+
+const HomeIndicator = () => (
+  <div style={{ position: 'absolute', bottom: 6, left: '50%', transform: 'translateX(-50%)', width: 120, height: 5, borderRadius: 3, background: 'rgba(12,12,16,0.4)' }}/>
+);
+
+const NavBar = ({ title, back = true }) => (
+  <div style={{ position: 'absolute', top: 44, left: 0, right: 0, height: 56, display: 'flex', alignItems: 'center', padding: '0 8px', zIndex: 15 }}>
+    {back && <div style={{ width: 40, height: 40, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke={C.ink} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m15 6-6 6 6 6"/></svg>
+    </div>}
+    <div style={{ flex: 1, textAlign: 'center', fontSize: 15, fontWeight: 700, color: C.ink }}>{title}</div>
+    <div style={{ width: 40 }}/>
+  </div>
+);
+
+const Pill = ({ children, h = 56, color = C.sunset, sub }) => (
+  <div style={{
+    height: h, borderRadius: 100, background: color,
+    display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
+    color: '#fff', fontWeight: 700, fontSize: 16,
+    boxShadow: `0 8px 20px ${color}40`,
+  }}>
+    <span>{children}</span>
+    {sub && <span style={{ opacity: 0.85, fontSize: 13, fontWeight: 500 }}>{sub}</span>}
+  </div>
+);
+
+const Flag = ({ code, size = 24 }) => {
+  const w = size, h = Math.round(size * 2 / 3);
+  const F = {
+    JP: <g><rect width="24" height="16" fill="#fff"/><circle cx="12" cy="8" r="4.5" fill="#bc002d"/></g>,
+    KR: <g><rect width="24" height="16" fill="#fff"/><circle cx="12" cy="8" r="3" fill="#0047a0"/></g>,
+    US: <g><rect width="24" height="16" fill="#fff"/><rect width="12" height="8" fill="#3c3b6e"/></g>,
+    TH: <g><rect width="24" height="16" fill="#fff"/><rect width="24" height="2.6" fill="#a51931"/><rect y="13.4" width="24" height="2.6" fill="#a51931"/><rect y="5.3" width="24" height="5.4" fill="#2d2a4a"/></g>,
+    SG: <g><rect width="24" height="8" fill="#ef3340"/><rect y="8" width="24" height="8" fill="#fff"/></g>,
+  };
+  return <svg width={w} height={h} viewBox="0 0 24 16" style={{ borderRadius: 2, border: '1px solid rgba(0,0,0,0.08)' }}>{F[code] || <rect width="24" height="16" fill="#ccc"/>}</svg>;
+};
+
+// ═══════════════════════════════════════════════════════════════════
+//  eSIM FLOW SCREENS
+// ═══════════════════════════════════════════════════════════════════
+
+const HomeIdle = () => (
+  <div style={{ position: 'absolute', inset: 0, background: `linear-gradient(180deg, ${C.cream}, ${C.peach})` }}>
+    <StatusBar/>
+    <div style={{ position: 'absolute', top: 56, left: 0, right: 0, textAlign: 'center', fontFamily: 'Mona Sans, system-ui', fontWeight: 900, fontSize: 24, letterSpacing: '-0.04em', color: C.ink }}>Sunset.</div>
+    <div style={{ position: 'absolute', top: 152, left: 16, right: 16, height: 40, borderRadius: 20, background: 'rgba(255,255,255,0.7)', display: 'flex', alignItems: 'center', padding: '0 16px', fontSize: 14, color: C.muted, gap: 8 }}>
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6"><circle cx="7" cy="7" r="5"/><path d="M14 14L11 11"/></svg>
+      搜尋或輸入網址
+    </div>
+    <div style={{ position: 'absolute', top: 208, left: 16, right: 16, display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 8 }}>
+      {['Google','YouTube','X','GitHub','+4'].map((n, i) => (
+        <div key={i} style={{ height: 40, borderRadius: 16, background: 'rgba(255,255,255,0.7)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 10, color: C.muted, fontWeight: 600 }}>{n}</div>
+      ))}
+    </div>
+    {/* eSIM idle card · LIST R16 · highlighted */}
+    <div style={{ position: 'absolute', top: 264, left: 16, right: 16, height: 72, borderRadius: 16, padding: '12px 16px', background: '#fff', boxShadow: `0 8px 20px rgba(255,90,31,0.18), 0 0 0 2px ${C.sunset}`, display: 'flex', alignItems: 'center', gap: 12 }}>
+      <div style={{ width: 36, height: 36, borderRadius: 12, background: 'rgba(255,90,31,0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+        <svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke={C.sunset} strokeWidth="1.6"><path d="M 3 2 L 10 2 L 13 5 L 13 14 L 3 14 Z"/></svg>
+      </div>
+      <div style={{ flex: 1 }}>
+        <div style={{ fontSize: 15, fontWeight: 700, color: C.ink }}>探索全球上網<span style={{ color: C.sunset }}>.</span></div>
+        <div style={{ fontSize: 11, color: C.muted, marginTop: 3, fontFamily: 'JetBrains Mono, monospace' }}>1+ 國家 · NT$ 99 起</div>
+      </div>
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke={C.sunset} strokeWidth="2.4" strokeLinecap="round"><path d="m9 6 6 6-6 6"/></svg>
+    </div>
+    {/* VPN card */}
+    <div style={{ position: 'absolute', top: 352, left: 16, right: 16, height: 72, borderRadius: 16, padding: '12px 16px', background: 'rgba(255,255,255,0.85)', display: 'flex', alignItems: 'center', gap: 12 }}>
+      <div style={{ width: 36, height: 36, borderRadius: 12, background: 'rgba(255,90,31,0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke={C.sunset} strokeWidth="1.8"><path d="M12 3 4 6v6c0 4.5 3.2 8.5 8 9 4.8-.5 8-4.5 8-9V6l-8-3z"/></svg>
+      </div>
+      <div style={{ flex: 1 }}>
+        <div style={{ fontSize: 15, fontWeight: 700, color: C.ink }}>啟動加密連線<span style={{ color: C.sunset }}>.</span></div>
+        <div style={{ fontSize: 11, color: C.muted, marginTop: 3 }}>AES-256 · 80 國</div>
+      </div>
+    </div>
+    <HomeIndicator/>
+  </div>
+);
+
+const EsimHub = () => (
+  <div style={{ position: 'absolute', inset: 0, background: C.paper }}>
+    <StatusBar/>
+    <NavBar title="eSIM"/>
+    <div style={{ position: 'absolute', top: 116, left: 20, right: 20 }}>
+      <div style={{ fontFamily: 'Mona Sans, system-ui', fontWeight: 900, fontSize: 32, letterSpacing: '-0.045em', color: C.ink }}>選個目的地<span style={{ color: C.sunset }}>.</span></div>
+      <div style={{ fontSize: 13, color: C.muted, marginTop: 6 }}>1+ 國家 · 即買即用 · 到達自動啟用</div>
+    </div>
+    <div style={{ position: 'absolute', top: 220, left: 20, right: 20, display: 'flex', flexDirection: 'column', gap: 10 }}>
+      {[
+        { code: 'JP', n: '日本', en: 'Japan', from: 'NT$ 299', hot: true },
+        { code: 'KR', n: '韓國', en: 'Korea', from: 'NT$ 149' },
+        { code: 'US', n: '美國', en: 'USA', from: 'NT$ 399' },
+        { code: 'TH', n: '泰國', en: 'Thailand', from: 'NT$ 99' },
+        { code: 'SG', n: '新加坡', en: 'Singapore', from: 'NT$ 369' },
+      ].map((c, i) => (
+        <div key={c.code} style={{ height: 64, borderRadius: 16, background: c.hot ? '#fff' : 'rgba(255,255,255,0.85)', boxShadow: c.hot ? `0 4px 12px rgba(255,90,31,0.18), 0 0 0 2px ${C.sunset}` : '0 2px 8px rgba(0,0,0,0.04)', display: 'flex', alignItems: 'center', padding: '0 14px', gap: 12 }}>
+          <Flag code={c.code} size={32}/>
+          <div style={{ flex: 1 }}>
+            <div style={{ display: 'flex', alignItems: 'baseline', gap: 6 }}>
+              <div style={{ fontSize: 15, fontWeight: 700, color: C.ink }}>{c.n}</div>
+              <div style={{ fontSize: 11, color: C.muted, fontFamily: 'JetBrains Mono, monospace' }}>{c.en}</div>
+              {c.hot && <div style={{ padding: '2px 7px', borderRadius: 100, background: C.sunset, color: '#fff', fontSize: 9, fontWeight: 700, letterSpacing: '0.06em', fontFamily: 'JetBrains Mono, monospace' }}>HOT</div>}
+            </div>
+            <div style={{ fontSize: 11, color: C.muted, marginTop: 3, fontFamily: 'JetBrains Mono, monospace' }}>FROM {c.from}</div>
+          </div>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke={C.muted} strokeWidth="2"><path d="m9 6 6 6-6 6"/></svg>
+        </div>
+      ))}
+    </div>
+    <HomeIndicator/>
+  </div>
+);
+
+const CountryJP = () => (
+  <div style={{ position: 'absolute', inset: 0, background: '#CB5858' }}>
+    <StatusBar/>
+    <div style={{ position: 'absolute', top: 56, left: 16, width: 40, height: 40, borderRadius: 100, background: 'rgba(255,255,255,0.55)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 15 }}>
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke={C.ink} strokeWidth="2"><path d="m15 6-6 6 6 6"/></svg>
+    </div>
+    <img src="landmarks/jp.png" alt="JP" style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: 376, objectFit: 'cover', opacity: 0.8 }}/>
+    <div style={{ position: 'absolute', top: 116, left: 0, right: 0, textAlign: 'center', fontSize: 11, fontWeight: 700, color: C.ink, fontFamily: 'JetBrains Mono, monospace', letterSpacing: '0.24em' }}>ASIA · ISLAND · 日本</div>
+    <div style={{ position: 'absolute', top: 178, left: 0, right: 0, textAlign: 'center' }}>
+      <div style={{ fontFamily: 'Mona Sans, system-ui', fontWeight: 900, fontSize: 56, letterSpacing: '-0.045em', color: '#fff', textShadow: '0 2px 16px rgba(0,0,0,0.4)' }}>Japan<span style={{ color: C.sunset }}>.</span></div>
+    </div>
+    {/* sheet */}
+    <div style={{ position: 'absolute', top: 352, left: 0, right: 0, bottom: 0, background: C.paper, borderRadius: '28px 28px 0 0', padding: '24px 16px' }}>
+      <div style={{ fontSize: 10, fontWeight: 700, letterSpacing: '0.24em', color: C.muted, fontFamily: 'JetBrains Mono, monospace' }}>CHOOSE PLAN</div>
+      <div style={{ marginTop: 12, display: 'flex', flexDirection: 'column', gap: 10 }}>
+        {[
+          { gb: 1, days: 7, price: 299 },
+          { gb: 3, days: 15, price: 599, hot: true },
+          { gb: 5, days: 30, price: 899, save: '30%' },
+        ].map(p => (
+          <div key={p.gb} style={{ height: 88, borderRadius: 16, background: p.hot ? C.ink : '#fff', color: p.hot ? '#fff' : C.ink, padding: 14, display: 'flex', justifyContent: 'space-between', boxShadow: p.hot ? '0 12px 24px rgba(0,0,0,0.18)' : 'none' }}>
+            <div>
+              <div style={{ fontFamily: 'Mona Sans, system-ui', fontWeight: 900, fontSize: 32, letterSpacing: '-0.04em', lineHeight: 1 }}>{p.gb} GB</div>
+              <div style={{ fontSize: 11, marginTop: 4, opacity: 0.7, fontFamily: 'JetBrains Mono, monospace' }}>{p.days} DAYS</div>
+            </div>
+            <div style={{ textAlign: 'right' }}>
+              {p.hot && <div style={{ display: 'inline-block', padding: '2px 7px', borderRadius: 100, background: C.sunset, color: '#fff', fontSize: 9, fontWeight: 700, letterSpacing: '0.06em', fontFamily: 'JetBrains Mono, monospace' }}>POPULAR</div>}
+              <div style={{ fontFamily: 'JetBrains Mono, monospace', fontSize: 22, fontWeight: 900, marginTop: p.hot ? 6 : 0 }}>NT$ {p.price}</div>
+              {p.save && <div style={{ fontSize: 10, color: C.success, fontWeight: 700, fontFamily: 'JetBrains Mono, monospace' }}>SAVE {p.save}</div>}
+            </div>
+          </div>
+        ))}
+      </div>
+      <div style={{ position: 'absolute', bottom: 32, left: 16, right: 16 }}>
+        <Pill sub="· NT$ 599">立即購買</Pill>
+      </div>
+    </div>
+    <HomeIndicator color="rgba(0,0,0,0.4)"/>
+  </div>
+);
+
+const Checkout = () => (
+  <div style={{ position: 'absolute', inset: 0, background: C.paper }}>
+    <StatusBar/>
+    <NavBar title="結帳"/>
+    <div style={{ position: 'absolute', top: 116, left: 20, right: 20 }}>
+      <div style={{ fontFamily: 'Mona Sans, system-ui', fontWeight: 900, fontSize: 28, letterSpacing: '-0.045em', color: C.ink }}>確認訂單<span style={{ color: C.sunset }}>.</span></div>
+    </div>
+    <div style={{ position: 'absolute', top: 188, left: 20, right: 20, padding: 16, background: '#fff', borderRadius: 16, border: `1px solid rgba(0,0,0,0.06)` }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+        <Flag code="JP" size={32}/>
+        <div style={{ flex: 1 }}>
+          <div style={{ fontSize: 15, fontWeight: 700, color: C.ink }}>日本 · 3 GB</div>
+          <div style={{ fontSize: 11, color: C.muted, marginTop: 3, fontFamily: 'JetBrains Mono, monospace' }}>15 DAYS · DOCOMO</div>
+        </div>
+        <div style={{ fontFamily: 'Mona Sans, system-ui', fontWeight: 900, fontSize: 22, color: C.ink }}>NT$599</div>
+      </div>
+    </div>
+    <div style={{ position: 'absolute', top: 320, left: 20, right: 20 }}>
+      <div style={{ fontSize: 10, fontWeight: 700, letterSpacing: '0.24em', color: C.muted, fontFamily: 'JetBrains Mono, monospace', marginBottom: 8 }}>PAYMENT</div>
+      <div style={{ height: 56, borderRadius: 16, background: '#fff', display: 'flex', alignItems: 'center', padding: '0 16px', gap: 12 }}>
+        <div style={{ width: 40, height: 28, borderRadius: 4, background: 'linear-gradient(135deg, #142e52, #4a3a14)' }}/>
+        <div style={{ flex: 1, fontFamily: 'JetBrains Mono, monospace', fontSize: 13, color: C.ink }}>•••• 4242</div>
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke={C.muted} strokeWidth="2"><path d="m9 6 6 6-6 6"/></svg>
+      </div>
+    </div>
+    <div style={{ position: 'absolute', top: 432, left: 20, right: 20 }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, color: C.muted, marginBottom: 8 }}><span>方案</span><span>NT$ 599</span></div>
+      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, color: C.muted, marginBottom: 12 }}><span>稅金</span><span>NT$ 24</span></div>
+      <div style={{ height: 1, background: 'rgba(0,0,0,0.08)', marginBottom: 12 }}/>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
+        <span style={{ fontSize: 13, color: C.ink, fontWeight: 600 }}>總計</span>
+        <span style={{ fontFamily: 'Mona Sans, system-ui', fontWeight: 900, fontSize: 32, color: C.sunset, letterSpacing: '-0.04em' }}>NT$ 623</span>
+      </div>
+    </div>
+    <div style={{ position: 'absolute', bottom: 32, left: 20, right: 20 }}>
+      <Pill>確認付款</Pill>
+      <div style={{ marginTop: 12, textAlign: 'center', fontSize: 11, color: C.muted, fontFamily: 'JetBrains Mono, monospace', letterSpacing: '0.16em' }}>SECURED · STRIPE</div>
+    </div>
+    <HomeIndicator/>
+  </div>
+);
+
+const Processing = () => (
+  <div style={{ position: 'absolute', inset: 0, background: `linear-gradient(180deg, ${C.cream}, ${C.peach})` }}>
+    <StatusBar/>
+    <div style={{ position: 'absolute', top: '40%', left: 0, right: 0, textAlign: 'center', transform: 'translateY(-50%)' }}>
+      <div style={{ width: 80, height: 80, borderRadius: 40, border: `3px solid ${C.sunset}`, borderTopColor: 'transparent', margin: '0 auto', animation: 'spin 1s linear infinite' }}/>
+      <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
+      <div style={{ fontFamily: 'Mona Sans, system-ui', fontWeight: 900, fontSize: 28, color: C.ink, marginTop: 32, letterSpacing: '-0.04em' }}>處理付款中<span style={{ color: C.sunset }}>.</span></div>
+      <div style={{ fontSize: 13, color: C.muted, marginTop: 8, fontFamily: 'JetBrains Mono, monospace', letterSpacing: '0.08em' }}>SECURED · STRIPE · 30s</div>
+    </div>
+    <HomeIndicator/>
+  </div>
+);
+
+const Success = () => (
+  <div style={{ position: 'absolute', inset: 0, background: `linear-gradient(180deg, ${C.peach}, ${C.cream})` }}>
+    <StatusBar/>
+    <div style={{ position: 'absolute', top: '30%', left: 0, right: 0, textAlign: 'center' }}>
+      <div style={{ width: 96, height: 96, borderRadius: 48, background: C.success, margin: '0 auto', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+        <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M5 13l4 4L19 7"/></svg>
+      </div>
+      <div style={{ fontFamily: 'Mona Sans, system-ui', fontWeight: 900, fontSize: 36, color: C.ink, marginTop: 32, letterSpacing: '-0.045em' }}>付款成功<span style={{ color: C.sunset }}>.</span></div>
+      <div style={{ fontSize: 13, color: C.muted, marginTop: 8 }}>明細已寄到 you@example.com</div>
+    </div>
+    <div style={{ position: 'absolute', bottom: 32, left: 20, right: 20 }}>
+      <Pill>下一步:安裝 eSIM</Pill>
+    </div>
+    <HomeIndicator/>
+  </div>
+);
+
+const Install = () => (
+  <div style={{ position: 'absolute', inset: 0, background: C.paper }}>
+    <StatusBar/>
+    <NavBar title="安裝 eSIM"/>
+    <div style={{ position: 'absolute', top: 130, left: 0, right: 0, textAlign: 'center' }}>
+      <div style={{ fontFamily: 'Mona Sans, system-ui', fontWeight: 900, fontSize: 26, color: C.ink, letterSpacing: '-0.04em' }}>掃 QR Code 安裝</div>
+    </div>
+    <div style={{ position: 'absolute', top: 200, left: '50%', transform: 'translateX(-50%)', width: 200, height: 200, padding: 16, background: '#fff', borderRadius: 24, boxShadow: '0 12px 30px rgba(0,0,0,0.1)' }}>
+      <div style={{ width: '100%', height: '100%', background: 'repeating-conic-gradient(#000 0% 25%, #fff 0% 50%) 0/16px 16px', borderRadius: 8 }}/>
+    </div>
+    <div style={{ position: 'absolute', top: 432, left: 32, right: 32 }}>
+      {['設定 → 行動服務 → 加入 eSIM','對準 QR Code 掃描','選擇主要 / 次要 SIM'].map((t, i) => (
+        <div key={i} style={{ display: 'flex', alignItems: 'flex-start', gap: 12, padding: '10px 0', borderBottom: i < 2 ? '1px solid rgba(0,0,0,0.06)' : 'none' }}>
+          <div style={{ width: 24, height: 24, borderRadius: 12, background: C.sunset, color: '#fff', fontSize: 12, fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: 'JetBrains Mono, monospace' }}>{i+1}</div>
+          <div style={{ flex: 1, fontSize: 13, color: C.ink, marginTop: 2 }}>{t}</div>
+        </div>
+      ))}
+    </div>
+    <div style={{ position: 'absolute', bottom: 32, left: 20, right: 20 }}>
+      <Pill>我掃完了</Pill>
+    </div>
+    <HomeIndicator/>
+  </div>
+);
+
+const HomeEsimActive = () => (
+  <div style={{ position: 'absolute', inset: 0, background: `linear-gradient(180deg, ${C.cream}, ${C.peach})` }}>
+    <StatusBar/>
+    <div style={{ position: 'absolute', top: 56, left: 0, right: 0, textAlign: 'center', fontFamily: 'Mona Sans, system-ui', fontWeight: 900, fontSize: 24, letterSpacing: '-0.04em', color: C.ink }}>Sunset.</div>
+    <div style={{ position: 'absolute', top: 152, left: 16, right: 16, height: 40, borderRadius: 20, background: 'rgba(255,255,255,0.7)', display: 'flex', alignItems: 'center', padding: '0 16px', fontSize: 14, color: C.muted }}>搜尋或輸入網址</div>
+    <div style={{ position: 'absolute', top: 208, left: 16, right: 16, display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 8 }}>
+      {['Google','YouTube','X','GitHub','+4'].map((n, i) => (
+        <div key={i} style={{ height: 40, borderRadius: 16, background: 'rgba(255,255,255,0.7)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 10, color: C.muted, fontWeight: 600 }}>{n}</div>
+      ))}
+    </div>
+    {/* eSIM ACTIVE · highlighted */}
+    <div style={{ position: 'absolute', top: 264, left: 16, right: 16, height: 72, borderRadius: 16, padding: '12px 16px', background: '#fff', boxShadow: `0 8px 20px rgba(153,221,75,0.18), 0 0 0 2px ${C.success}`, display: 'flex', alignItems: 'center', gap: 12 }}>
+      <Flag code="JP" size={36}/>
+      <div style={{ flex: 1 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+          <div style={{ fontSize: 15, fontWeight: 700, color: C.ink }}>日本 · 已啟用</div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 4, height: 16, padding: '0 6px', borderRadius: 100, background: C.successTint }}>
+            <div style={{ width: 5, height: 5, borderRadius: 3, background: C.success }}/>
+            <div style={{ fontSize: 8, fontWeight: 700, color: C.success, letterSpacing: '0.14em', fontFamily: 'JetBrains Mono, monospace' }}>ACTIVE</div>
+          </div>
+        </div>
+        <div style={{ fontSize: 11, color: C.muted, marginTop: 3, fontFamily: 'JetBrains Mono, monospace' }}>0 / 3 GB · 15 DAYS</div>
+      </div>
+      <div style={{ fontSize: 20, fontWeight: 900, color: C.ink, fontFamily: 'JetBrains Mono, monospace' }}>0%</div>
+    </div>
+    <div style={{ position: 'absolute', top: 352, left: 16, right: 16, height: 72, borderRadius: 16, padding: '12px 16px', background: 'rgba(255,255,255,0.85)', display: 'flex', alignItems: 'center', gap: 12 }}>
+      <div style={{ width: 36, height: 36, borderRadius: 12, background: 'rgba(255,90,31,0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke={C.sunset} strokeWidth="1.8"><path d="M12 3 4 6v6c0 4.5 3.2 8.5 8 9 4.8-.5 8-4.5 8-9V6l-8-3z"/></svg>
+      </div>
+      <div style={{ flex: 1 }}>
+        <div style={{ fontSize: 15, fontWeight: 700, color: C.ink }}>啟動加密連線<span style={{ color: C.sunset }}>.</span></div>
+        <div style={{ fontSize: 11, color: C.muted, marginTop: 3 }}>AES-256 · 80 國</div>
+      </div>
+    </div>
+    <HomeIndicator/>
+  </div>
+);
+
+// ═══════════════════════════════════════════════════════════════════
+//  VPN FLOW SCREENS
+// ═══════════════════════════════════════════════════════════════════
+
+const HomeVpnIdle = () => (
+  <div style={{ position: 'absolute', inset: 0, background: `linear-gradient(180deg, ${C.cream}, ${C.peach})` }}>
+    <StatusBar/>
+    <div style={{ position: 'absolute', top: 56, left: 0, right: 0, textAlign: 'center', fontFamily: 'Mona Sans, system-ui', fontWeight: 900, fontSize: 24, letterSpacing: '-0.04em', color: C.ink }}>Sunset.</div>
+    <div style={{ position: 'absolute', top: 152, left: 16, right: 16, height: 40, borderRadius: 20, background: 'rgba(255,255,255,0.7)', display: 'flex', alignItems: 'center', padding: '0 16px', fontSize: 14, color: C.muted }}>搜尋或輸入網址</div>
+    <div style={{ position: 'absolute', top: 208, left: 16, right: 16, display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 8 }}>
+      {['Google','YouTube','X','GitHub','+4'].map((n, i) => (
+        <div key={i} style={{ height: 40, borderRadius: 16, background: 'rgba(255,255,255,0.7)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 10, color: C.muted, fontWeight: 600 }}>{n}</div>
+      ))}
+    </div>
+    <div style={{ position: 'absolute', top: 264, left: 16, right: 16, height: 72, borderRadius: 16, padding: '12px 16px', background: 'rgba(255,255,255,0.85)', display: 'flex', alignItems: 'center', gap: 12 }}>
+      <div style={{ width: 36, height: 36, borderRadius: 12, background: 'rgba(255,90,31,0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+        <svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke={C.sunset} strokeWidth="1.6"><path d="M 3 2 L 10 2 L 13 5 L 13 14 L 3 14 Z"/></svg>
+      </div>
+      <div style={{ flex: 1 }}>
+        <div style={{ fontSize: 15, fontWeight: 700, color: C.ink }}>探索全球上網<span style={{ color: C.sunset }}>.</span></div>
+        <div style={{ fontSize: 11, color: C.muted, marginTop: 3 }}>1+ 國家 · NT$ 99 起</div>
+      </div>
+    </div>
+    {/* VPN highlighted */}
+    <div style={{ position: 'absolute', top: 352, left: 16, right: 16, height: 72, borderRadius: 16, padding: '12px 16px', background: '#fff', boxShadow: `0 8px 20px rgba(255,90,31,0.18), 0 0 0 2px ${C.sunset}`, display: 'flex', alignItems: 'center', gap: 12 }}>
+      <div style={{ width: 36, height: 36, borderRadius: 12, background: 'rgba(255,90,31,0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke={C.sunset} strokeWidth="1.8"><path d="M12 3 4 6v6c0 4.5 3.2 8.5 8 9 4.8-.5 8-4.5 8-9V6l-8-3z"/></svg>
+      </div>
+      <div style={{ flex: 1 }}>
+        <div style={{ fontSize: 15, fontWeight: 700, color: C.ink }}>啟動加密連線<span style={{ color: C.sunset }}>.</span></div>
+        <div style={{ fontSize: 11, color: C.muted, marginTop: 3 }}>AES-256 · 80 國 · 免費試 30 天</div>
+      </div>
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke={C.sunset} strokeWidth="2.4"><path d="m9 6 6 6-6 6"/></svg>
+    </div>
+    <HomeIndicator/>
+  </div>
+);
+
+const VpnHub = () => (
+  <div style={{ position: 'absolute', inset: 0, background: C.paper }}>
+    <StatusBar/>
+    <NavBar title="VPN"/>
+    <div style={{ position: 'absolute', top: 116, left: 20, right: 20 }}>
+      <div style={{ fontFamily: 'Mona Sans, system-ui', fontWeight: 900, fontSize: 32, letterSpacing: '-0.045em', color: C.ink }}>全球加密<span style={{ color: C.sunset }}>.</span></div>
+      <div style={{ fontSize: 13, color: C.muted, marginTop: 6 }}>AES-256 · 80 國 · 30 天免費試用</div>
+    </div>
+    <div style={{ position: 'absolute', top: 200, left: 0, right: 0, display: 'flex', justifyContent: 'center' }}>
+      <div style={{ width: 200, height: 200, borderRadius: 100, background: 'rgba(255,90,31,0.1)', border: `3px solid ${C.sunset}`, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+        <svg width="100" height="100" viewBox="0 0 24 24" fill="none" stroke={C.sunset} strokeWidth="1.4"><path d="M12 3 4 6v6c0 4.5 3.2 8.5 8 9 4.8-.5 8-4.5 8-9V6l-8-3z"/></svg>
+      </div>
+    </div>
+    <div style={{ position: 'absolute', top: 432, left: 20, right: 20, textAlign: 'center' }}>
+      <div style={{ fontSize: 18, fontWeight: 700, color: C.ink }}>未連線</div>
+      <div style={{ fontSize: 13, color: C.muted, marginTop: 4 }}>挑一個伺服器開始連線</div>
+    </div>
+    <div style={{ position: 'absolute', bottom: 32, left: 20, right: 20 }}>
+      <Pill>選擇伺服器</Pill>
+    </div>
+    <HomeIndicator/>
+  </div>
+);
+
+const VpnServers = () => (
+  <div style={{ position: 'absolute', inset: 0, background: C.paper }}>
+    <StatusBar/>
+    <NavBar title="伺服器"/>
+    <div style={{ position: 'absolute', top: 116, left: 20, right: 20, height: 40, borderRadius: 20, background: '#fff', display: 'flex', alignItems: 'center', padding: '0 16px', fontSize: 13, color: C.muted, gap: 8 }}>
+      <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6"><circle cx="7" cy="7" r="5"/><path d="M14 14L11 11"/></svg>
+      搜尋國家或城市
+    </div>
+    <div style={{ position: 'absolute', top: 172, left: 20, right: 20, display: 'flex', flexDirection: 'column', gap: 8 }}>
+      {[
+        { code: 'JP', n: '日本', city: '東京', ping: 24, hot: true },
+        { code: 'KR', n: '韓國', city: '首爾', ping: 32 },
+        { code: 'US', n: '美國', city: '舊金山', ping: 145 },
+        { code: 'TH', n: '泰國', city: '曼谷', ping: 58 },
+        { code: 'SG', n: '新加坡', city: 'Marina', ping: 45 },
+      ].map((s, i) => (
+        <div key={s.code} style={{ height: 64, borderRadius: 16, background: s.hot ? '#fff' : 'rgba(255,255,255,0.85)', boxShadow: s.hot ? `0 4px 12px rgba(255,90,31,0.18), 0 0 0 2px ${C.sunset}` : '0 2px 8px rgba(0,0,0,0.04)', display: 'flex', alignItems: 'center', padding: '0 14px', gap: 12 }}>
+          <Flag code={s.code} size={32}/>
+          <div style={{ flex: 1 }}>
+            <div style={{ fontSize: 15, fontWeight: 700, color: C.ink }}>{s.n} · {s.city}</div>
+            <div style={{ fontSize: 11, color: C.muted, marginTop: 3, fontFamily: 'JetBrains Mono, monospace' }}>PING {s.ping} MS</div>
+          </div>
+          <div style={{ width: 24, height: 24, borderRadius: 12, background: s.hot ? C.sunset : 'rgba(0,0,0,0.06)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            {s.hot ? <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="3" strokeLinecap="round"><path d="M5 13l4 4L19 7"/></svg> : null}
+          </div>
+        </div>
+      ))}
+    </div>
+    <HomeIndicator/>
+  </div>
+);
+
+const VpnConnecting = () => (
+  <div style={{ position: 'absolute', inset: 0, background: `linear-gradient(180deg, ${C.cream}, ${C.peach})` }}>
+    <StatusBar/>
+    <div style={{ position: 'absolute', top: '32%', left: 0, right: 0, display: 'flex', justifyContent: 'center' }}>
+      <div style={{ width: 200, height: 200, borderRadius: 100, background: 'rgba(255,90,31,0.1)', border: `3px solid ${C.sunset}`, display: 'flex', alignItems: 'center', justifyContent: 'center', position: 'relative' }}>
+        <svg width="100" height="100" viewBox="0 0 24 24" fill="none" stroke={C.sunset} strokeWidth="1.4"><path d="M12 3 4 6v6c0 4.5 3.2 8.5 8 9 4.8-.5 8-4.5 8-9V6l-8-3z"/></svg>
+        <div style={{ position: 'absolute', inset: -8, borderRadius: 110, border: `2px solid ${C.sunset}`, opacity: 0.4, animation: 'ping 1.5s ease-out infinite' }}/>
+        <style>{`@keyframes ping { 0% { transform: scale(1); opacity: 0.6; } 100% { transform: scale(1.3); opacity: 0; } }`}</style>
+      </div>
+    </div>
+    <div style={{ position: 'absolute', top: '60%', left: 0, right: 0, textAlign: 'center' }}>
+      <div style={{ fontSize: 11, color: C.sunset, fontFamily: 'JetBrains Mono, monospace', letterSpacing: '0.24em', fontWeight: 700 }}>CONNECTING</div>
+      <div style={{ fontSize: 22, fontWeight: 900, color: C.ink, marginTop: 8, fontFamily: 'Mona Sans, system-ui', letterSpacing: '-0.03em' }}>連線到 東京 · Tokyo</div>
+      <div style={{ fontSize: 13, color: C.muted, marginTop: 6, fontFamily: 'JetBrains Mono, monospace' }}>AES-256 · WireGuard</div>
+    </div>
+    <HomeIndicator/>
+  </div>
+);
+
+const VpnConnected = () => (
+  <div style={{ position: 'absolute', inset: 0, background: `linear-gradient(180deg, #d4ebbf 0%, ${C.cream} 100%)` }}>
+    <StatusBar/>
+    <NavBar title=""/>
+    <div style={{ position: 'absolute', top: '20%', left: 0, right: 0, display: 'flex', justifyContent: 'center' }}>
+      <div style={{ width: 200, height: 200, borderRadius: 100, background: C.success, display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 12px 40px rgba(153,221,75,0.4)', animation: 'breathe 3s ease-in-out infinite' }}>
+        <svg width="120" height="120" viewBox="0 0 24 24" fill="#fff" stroke="none"><path d="M12 3 4 6v6c0 4.5 3.2 8.5 8 9 4.8-.5 8-4.5 8-9V6l-8-3z"/></svg>
+        <style>{`@keyframes breathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.05); } }`}</style>
+      </div>
+    </div>
+    <div style={{ position: 'absolute', top: '52%', left: 0, right: 0, textAlign: 'center' }}>
+      <div style={{ fontSize: 11, color: C.success, fontFamily: 'JetBrains Mono, monospace', letterSpacing: '0.24em', fontWeight: 700 }}>● CONNECTED · 東京節點</div>
+      <div style={{ fontFamily: 'Mona Sans, system-ui', fontWeight: 900, fontSize: 36, color: C.ink, marginTop: 12, letterSpacing: '-0.045em' }}>已加密<span style={{ color: C.sunset }}>.</span></div>
+    </div>
+    <div style={{ position: 'absolute', bottom: 130, left: 24, right: 24, padding: 14, background: '#fff', borderRadius: 16, display: 'flex', alignItems: 'center', gap: 12 }}>
+      <div style={{ flex: 1 }}>
+        <div style={{ fontSize: 10, color: C.muted, fontFamily: 'JetBrains Mono, monospace', letterSpacing: '0.16em' }}>YOUR IP</div>
+        <div style={{ fontSize: 14, fontWeight: 700, color: C.ink, marginTop: 3, fontFamily: 'JetBrains Mono, monospace' }}>203.104.xxx.xxx · TOKYO</div>
+      </div>
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke={C.muted} strokeWidth="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+    </div>
+    <div style={{ position: 'absolute', bottom: 32, left: 24, right: 24 }}>
+      <div style={{ height: 48, borderRadius: 100, border: `1.5px solid ${C.ink}`, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 14, fontWeight: 600, color: C.ink }}>切換伺服器</div>
+    </div>
+    <HomeIndicator/>
+  </div>
+);
+
+const HomeVpnActive = () => (
+  <div style={{ position: 'absolute', inset: 0, background: `linear-gradient(180deg, ${C.cream}, ${C.peach})` }}>
+    <StatusBar/>
+    <div style={{ position: 'absolute', top: 56, left: 0, right: 0, textAlign: 'center', fontFamily: 'Mona Sans, system-ui', fontWeight: 900, fontSize: 24, letterSpacing: '-0.04em', color: C.ink }}>Sunset.</div>
+    <div style={{ position: 'absolute', top: 152, left: 16, right: 16, height: 40, borderRadius: 20, background: 'rgba(255,255,255,0.7)', display: 'flex', alignItems: 'center', padding: '0 16px', fontSize: 14, color: C.muted }}>搜尋或輸入網址</div>
+    <div style={{ position: 'absolute', top: 208, left: 16, right: 16, display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 8 }}>
+      {['Google','YouTube','X','GitHub','+4'].map((n, i) => (
+        <div key={i} style={{ height: 40, borderRadius: 16, background: 'rgba(255,255,255,0.7)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 10, color: C.muted, fontWeight: 600 }}>{n}</div>
+      ))}
+    </div>
+    <div style={{ position: 'absolute', top: 264, left: 16, right: 16, height: 72, borderRadius: 16, padding: '12px 16px', background: 'rgba(255,255,255,0.85)', display: 'flex', alignItems: 'center', gap: 12 }}>
+      <div style={{ width: 36, height: 36, borderRadius: 12, background: 'rgba(255,90,31,0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+        <svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke={C.sunset} strokeWidth="1.6"><path d="M 3 2 L 10 2 L 13 5 L 13 14 L 3 14 Z"/></svg>
+      </div>
+      <div style={{ flex: 1 }}>
+        <div style={{ fontSize: 15, fontWeight: 700, color: C.ink }}>探索全球上網<span style={{ color: C.sunset }}>.</span></div>
+        <div style={{ fontSize: 11, color: C.muted, marginTop: 3 }}>1+ 國家 · NT$ 99 起</div>
+      </div>
+    </div>
+    {/* VPN ACTIVE */}
+    <div style={{ position: 'absolute', top: 352, left: 16, right: 16, height: 72, borderRadius: 16, padding: '12px 16px', background: '#fff', boxShadow: `0 8px 20px rgba(153,221,75,0.18), 0 0 0 2px ${C.success}`, display: 'flex', alignItems: 'center', gap: 12 }}>
+      <Flag code="JP" size={36}/>
+      <div style={{ flex: 1 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+          <div style={{ fontSize: 15, fontWeight: 700, color: C.ink }}>東京 · Tokyo</div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 4, height: 16, padding: '0 6px', borderRadius: 100, background: C.successTint }}>
+            <div style={{ width: 5, height: 5, borderRadius: 3, background: C.success }}/>
+            <div style={{ fontSize: 8, fontWeight: 700, color: C.success, letterSpacing: '0.14em', fontFamily: 'JetBrains Mono, monospace' }}>VPN</div>
+          </div>
+        </div>
+        <div style={{ fontSize: 11, color: C.muted, marginTop: 3, fontFamily: 'JetBrains Mono, monospace' }}>24 MS · 128 MBPS</div>
+      </div>
+      <svg width="20" height="20" viewBox="0 0 24 24" fill={C.success} stroke="none"><path d="M12 3 4 6v6c0 4.5 3.2 8.5 8 9 4.8-.5 8-4.5 8-9V6l-8-3z"/></svg>
+    </div>
+    <HomeIndicator/>
+  </div>
+);
+
+// ─── More eSIM screens ─────────────────────────────────────────────
+
+const Splash = () => (
+  <div style={{ position: 'absolute', inset: 0, background: `linear-gradient(180deg, ${C.cream}, ${C.peach})` }}>
+    <StatusBar/>
+    <div style={{ position: 'absolute', top: '40%', left: 0, right: 0, textAlign: 'center', transform: 'translateY(-50%)' }}>
+      <div style={{ fontFamily: 'Mona Sans, system-ui', fontWeight: 900, fontSize: 56, color: C.ink, letterSpacing: '-0.045em' }}>Sunset<span style={{ color: C.sunset }}>.</span></div>
+      <div style={{ fontSize: 13, color: C.muted, marginTop: 12, fontFamily: 'JetBrains Mono, monospace', letterSpacing: '0.16em', fontWeight: 600 }}>BROWSER · VPN · ESIM</div>
+    </div>
+    <HomeIndicator/>
+  </div>
+);
+
+const Onboarding = () => (
+  <div style={{ position: 'absolute', inset: 0, background: `linear-gradient(180deg, ${C.cream}, ${C.peach})` }}>
+    <StatusBar/>
+    <div style={{ position: 'absolute', top: 100, left: 0, right: 0, textAlign: 'center' }}>
+      <div style={{ display: 'flex', justifyContent: 'center', gap: 6, marginBottom: 32 }}>
+        {[0,1,2].map(i => <div key={i} style={{ width: i === 0 ? 24 : 6, height: 6, borderRadius: 3, background: i === 0 ? C.sunset : 'rgba(0,0,0,0.15)' }}/>)}
+      </div>
+      <div style={{ width: 200, height: 200, borderRadius: 100, background: C.sunset, margin: '0 auto', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+        <svg width="120" height="120" viewBox="0 0 100 100"><circle cx="50" cy="50" r="20" fill="#fff"/><g stroke="#fff" strokeWidth="3" strokeLinecap="round">{[0,45,90,135,180,225,270,315].map(a => { const r = a*Math.PI/180; return <line key={a} x1={50+Math.cos(r)*26} y1={50+Math.sin(r)*26} x2={50+Math.cos(r)*36} y2={50+Math.sin(r)*36}/>;})}</g></svg>
+      </div>
+    </div>
+    <div style={{ position: 'absolute', top: 380, left: 32, right: 32, textAlign: 'center' }}>
+      <div style={{ fontFamily: 'Mona Sans, system-ui', fontWeight: 900, fontSize: 32, color: C.ink, letterSpacing: '-0.045em' }}>歡迎來 Sunset<span style={{ color: C.sunset }}>.</span></div>
+      <div style={{ fontSize: 14, color: C.muted, marginTop: 12, lineHeight: 1.6 }}>瀏覽器 + VPN + eSIM 一站搞定 · 旅行通訊全套</div>
+    </div>
+    <div style={{ position: 'absolute', bottom: 32, left: 24, right: 24 }}>
+      <Pill>下一步</Pill>
+      <div style={{ marginTop: 12, textAlign: 'center', fontSize: 12, color: C.muted }}>略過</div>
+    </div>
+    <HomeIndicator/>
+  </div>
+);
+
+const SignIn = () => (
+  <div style={{ position: 'absolute', inset: 0, background: C.paper }}>
+    <StatusBar/>
+    <NavBar title="登入"/>
+    <div style={{ position: 'absolute', top: 130, left: 24, right: 24 }}>
+      <div style={{ fontFamily: 'Mona Sans, system-ui', fontWeight: 900, fontSize: 32, color: C.ink, letterSpacing: '-0.045em' }}>歡迎回來<span style={{ color: C.sunset }}>.</span></div>
+      <div style={{ fontSize: 13, color: C.muted, marginTop: 8 }}>用 Apple / Google / Email 登入</div>
+    </div>
+    <div style={{ position: 'absolute', top: 240, left: 24, right: 24, display: 'flex', flexDirection: 'column', gap: 12 }}>
+      {[
+        { t: '繼續使用 Apple ID', bg: C.ink, fg: '#fff' },
+        { t: '繼續使用 Google',   bg: '#fff', fg: C.ink, border: true },
+      ].map((b, i) => (
+        <div key={i} style={{ height: 56, borderRadius: 100, background: b.bg, color: b.fg, border: b.border ? `1px solid rgba(0,0,0,0.12)` : 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 15, fontWeight: 700 }}>{b.t}</div>
+      ))}
+    </div>
+    <div style={{ position: 'absolute', top: 400, left: 24, right: 24 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 16 }}>
+        <div style={{ flex: 1, height: 1, background: 'rgba(0,0,0,0.08)' }}/>
+        <div style={{ fontSize: 11, color: C.muted, fontFamily: 'JetBrains Mono, monospace', letterSpacing: '0.08em' }}>OR EMAIL</div>
+        <div style={{ flex: 1, height: 1, background: 'rgba(0,0,0,0.08)' }}/>
+      </div>
+      <div style={{ height: 40, borderRadius: 20, background: '#fff', border: `1px solid rgba(0,0,0,0.12)`, display: 'flex', alignItems: 'center', padding: '0 14px', fontSize: 14, color: C.muted }}>you@example.com</div>
+    </div>
+    <div style={{ position: 'absolute', bottom: 32, left: 24, right: 24 }}>
+      <Pill>用 Email 繼續</Pill>
+    </div>
+    <HomeIndicator/>
+  </div>
+);
+
+const PlanList = () => (
+  <div style={{ position: 'absolute', inset: 0, background: C.paper }}>
+    <StatusBar/>
+    <NavBar title="日本方案"/>
+    <div style={{ position: 'absolute', top: 116, left: 20, right: 20, display: 'flex', alignItems: 'center', gap: 10 }}>
+      <Flag code="JP" size={32}/>
+      <div>
+        <div style={{ fontSize: 18, fontWeight: 700, color: C.ink }}>日本 · DOCOMO</div>
+        <div style={{ fontSize: 11, color: C.muted, fontFamily: 'JetBrains Mono, monospace' }}>5G · 4G LTE · 全境涵蓋</div>
+      </div>
+    </div>
+    <div style={{ position: 'absolute', top: 200, left: 20, right: 20 }}>
+      <div style={{ fontSize: 10, fontWeight: 700, letterSpacing: '0.24em', color: C.muted, fontFamily: 'JetBrains Mono, monospace', marginBottom: 12 }}>選擇方案</div>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+        {[
+          { gb: 1, days: 7, price: 299, perDay: 43 },
+          { gb: 3, days: 15, price: 599, perDay: 40, hot: true },
+          { gb: 5, days: 30, price: 899, perDay: 30, save: '30%' },
+          { gb: 10, days: 30, price: 1499, perDay: 50 },
+        ].map(p => (
+          <div key={p.gb} style={{ height: 88, borderRadius: 16, background: p.hot ? C.ink : '#fff', color: p.hot ? '#fff' : C.ink, padding: 14, display: 'flex', justifyContent: 'space-between', boxShadow: p.hot ? '0 12px 24px rgba(0,0,0,0.18)' : '0 2px 8px rgba(0,0,0,0.04)' }}>
+            <div>
+              <div style={{ fontFamily: 'Mona Sans, system-ui', fontWeight: 900, fontSize: 32, letterSpacing: '-0.04em', lineHeight: 1 }}>{p.gb} GB</div>
+              <div style={{ fontSize: 11, marginTop: 6, opacity: 0.7, fontFamily: 'JetBrains Mono, monospace' }}>{p.days} DAYS · {p.perDay}/DAY</div>
+            </div>
+            <div style={{ textAlign: 'right' }}>
+              {p.hot && <div style={{ display: 'inline-block', padding: '2px 7px', borderRadius: 100, background: C.sunset, color: '#fff', fontSize: 9, fontWeight: 700, letterSpacing: '0.06em', fontFamily: 'JetBrains Mono, monospace' }}>POPULAR</div>}
+              <div style={{ fontFamily: 'JetBrains Mono, monospace', fontSize: 22, fontWeight: 900, marginTop: p.hot ? 6 : 0 }}>NT$ {p.price}</div>
+              {p.save && <div style={{ fontSize: 10, color: C.success, fontWeight: 700, fontFamily: 'JetBrains Mono, monospace' }}>SAVE {p.save}</div>}
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+    <HomeIndicator/>
+  </div>
+);
+
+const PaymentMethod = () => (
+  <div style={{ position: 'absolute', inset: 0, background: C.paper }}>
+    <StatusBar/>
+    <NavBar title="付款方式"/>
+    <div style={{ position: 'absolute', top: 116, left: 20, right: 20 }}>
+      <div style={{ fontFamily: 'Mona Sans, system-ui', fontWeight: 900, fontSize: 28, color: C.ink, letterSpacing: '-0.045em' }}>選個方式付款<span style={{ color: C.sunset }}>.</span></div>
+    </div>
+    <div style={{ position: 'absolute', top: 200, left: 20, right: 20, display: 'flex', flexDirection: 'column', gap: 10 }}>
+      {[
+        { t: 'Visa •••• 4242', sub: '預設卡片', icon: 'card', sel: true },
+        { t: 'Apple Pay', sub: '安全 · 一鍵', icon: 'apple' },
+        { t: 'Google Pay', sub: '綁定 Google', icon: 'google' },
+        { t: '+ 新增信用卡', sub: '其他卡片', icon: 'plus' },
+      ].map((m, i) => (
+        <div key={i} style={{ height: 64, borderRadius: 16, background: m.sel ? '#fff' : 'rgba(255,255,255,0.85)', boxShadow: m.sel ? `0 4px 12px rgba(255,90,31,0.18), 0 0 0 2px ${C.sunset}` : '0 2px 8px rgba(0,0,0,0.04)', display: 'flex', alignItems: 'center', padding: '0 14px', gap: 12 }}>
+          <div style={{ width: 40, height: 28, borderRadius: 4, background: m.icon === 'card' ? 'linear-gradient(135deg, #142e52, #4a3a14)' : 'rgba(0,0,0,0.06)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 11, color: m.icon === 'card' ? '#fff' : C.ink, fontWeight: 700, fontFamily: 'JetBrains Mono, monospace' }}>{m.icon === 'apple' ? '' : m.icon === 'google' ? 'G' : m.icon === 'plus' ? '+' : 'VISA'}</div>
+          <div style={{ flex: 1 }}>
+            <div style={{ fontSize: 14, fontWeight: 700, color: C.ink }}>{m.t}</div>
+            <div style={{ fontSize: 11, color: C.muted, marginTop: 2 }}>{m.sub}</div>
+          </div>
+          {m.sel && <div style={{ width: 22, height: 22, borderRadius: 11, background: C.sunset, display: 'flex', alignItems: 'center', justifyContent: 'center' }}><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="3" strokeLinecap="round"><path d="M5 13l4 4L19 7"/></svg></div>}
+        </div>
+      ))}
+    </div>
+    <div style={{ position: 'absolute', bottom: 32, left: 20, right: 20 }}>
+      <Pill>使用 Visa 結帳</Pill>
+    </div>
+    <HomeIndicator/>
+  </div>
+);
+
+const Permission = () => (
+  <div style={{ position: 'absolute', inset: 0, background: C.cream }}>
+    <StatusBar/>
+    <NavBar title="準備安裝"/>
+    <div style={{ position: 'absolute', top: 130, left: 24, right: 24 }}>
+      <div style={{ fontFamily: 'Mona Sans, system-ui', fontWeight: 900, fontSize: 28, color: C.ink, letterSpacing: '-0.045em', lineHeight: 1.1 }}>讓 Sunset<br/>幫你安裝<span style={{ color: C.sunset }}>.</span></div>
+      <div style={{ fontSize: 13, color: C.muted, marginTop: 10 }}>一鍵完成 · 不用掃 QR</div>
+    </div>
+    <div style={{ position: 'absolute', top: 280, left: 20, right: 20, padding: 18, background: '#fff', borderRadius: 18 }}>
+      {[
+        { t: '系統會跳出權限視窗', s: 'iOS 內建安裝對話框' },
+        { t: '允許後 eSIM 自動安裝', s: '不用掃 QR Code' },
+        { t: '不允許也可以', s: '手動掃 QR 一樣能用' },
+      ].map((row, i) => (
+        <div key={i} style={{ display: 'flex', gap: 12, alignItems: 'flex-start', padding: '10px 0', borderTop: i > 0 ? '1px solid rgba(0,0,0,0.06)' : 'none' }}>
+          <div style={{ width: 28, height: 28, borderRadius: 14, background: 'rgba(255,90,31,0.1)', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 13, fontWeight: 700, color: C.sunset, fontFamily: 'JetBrains Mono, monospace' }}>{i+1}</div>
+          <div style={{ flex: 1 }}>
+            <div style={{ fontSize: 14, fontWeight: 600, color: C.ink }}>{row.t}</div>
+            <div style={{ fontSize: 11, color: C.muted, marginTop: 2 }}>{row.s}</div>
+          </div>
+        </div>
+      ))}
+    </div>
+    <div style={{ position: 'absolute', bottom: 32, left: 20, right: 20 }}>
+      <Pill>允許自動安裝</Pill>
+      <div style={{ marginTop: 10, height: 48, borderRadius: 100, background: 'rgba(0,0,0,0.06)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 14, color: C.ink, fontWeight: 600 }}>手動掃 QR</div>
+    </div>
+    <HomeIndicator/>
+  </div>
+);
+
+const Installing = () => (
+  <div style={{ position: 'absolute', inset: 0, background: `linear-gradient(180deg, ${C.cream}, ${C.peach})` }}>
+    <StatusBar/>
+    <div style={{ position: 'absolute', top: '32%', left: 0, right: 0, textAlign: 'center', transform: 'translateY(-50%)' }}>
+      <div style={{ width: 100, height: 100, borderRadius: 50, background: '#fff', boxShadow: `0 12px 40px rgba(255,90,31,0.18)`, margin: '0 auto', display: 'flex', alignItems: 'center', justifyContent: 'center', position: 'relative' }}>
+        <div style={{ width: 70, height: 70, borderRadius: 35, border: `3px solid ${C.sunset}`, borderTopColor: 'transparent', animation: 'spin 1s linear infinite' }}/>
+        <svg width="32" height="32" viewBox="0 0 16 16" fill="none" stroke={C.sunset} strokeWidth="1.6" style={{ position: 'absolute' }}><path d="M 3 2 L 10 2 L 13 5 L 13 14 L 3 14 Z"/></svg>
+      </div>
+      <div style={{ fontFamily: 'Mona Sans, system-ui', fontWeight: 900, fontSize: 28, color: C.ink, marginTop: 32, letterSpacing: '-0.045em' }}>安裝中<span style={{ color: C.sunset }}>.</span></div>
+      <div style={{ fontSize: 13, color: C.muted, marginTop: 8, fontFamily: 'JetBrains Mono, monospace', letterSpacing: '0.08em' }}>JAPAN · 3 GB · 15 DAYS</div>
+      <div style={{ marginTop: 32, padding: '0 60px' }}>
+        <div style={{ height: 6, borderRadius: 3, background: 'rgba(0,0,0,0.08)', overflow: 'hidden' }}>
+          <div style={{ width: '70%', height: '100%', background: C.sunset, borderRadius: 3 }}/>
+        </div>
+        <div style={{ marginTop: 8, fontSize: 11, color: C.muted, fontFamily: 'JetBrains Mono, monospace', letterSpacing: '0.08em' }}>70% · ~10s</div>
+      </div>
+    </div>
+    <HomeIndicator/>
+  </div>
+);
+
+const Welcome = () => (
+  <div style={{ position: 'absolute', inset: 0, background: `linear-gradient(180deg, ${C.peach}, ${C.cream})` }}>
+    <StatusBar/>
+    <div style={{ position: 'absolute', top: '24%', left: 0, right: 0, textAlign: 'center' }}>
+      <Flag code="JP" size={80}/>
+    </div>
+    <div style={{ position: 'absolute', top: '38%', left: 0, right: 0, textAlign: 'center' }}>
+      <div style={{ fontFamily: 'Mona Sans, system-ui', fontWeight: 900, fontSize: 36, color: C.ink, letterSpacing: '-0.045em' }}>準備出發了<span style={{ color: C.sunset }}>.</span></div>
+      <div style={{ fontSize: 14, color: C.muted, marginTop: 10 }}>到日本後自動連線 · 不用換卡</div>
+    </div>
+    <div style={{ position: 'absolute', bottom: 130, left: 24, right: 24, padding: 16, background: '#fff', borderRadius: 16 }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: C.muted, fontFamily: 'JetBrains Mono, monospace', letterSpacing: '0.08em' }}><span>PLAN</span><span>3 GB · 15 DAYS</span></div>
+      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: C.muted, fontFamily: 'JetBrains Mono, monospace', letterSpacing: '0.08em', marginTop: 8 }}><span>ICCID</span><span>•••• 8472</span></div>
+      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: C.muted, fontFamily: 'JetBrains Mono, monospace', letterSpacing: '0.08em', marginTop: 8 }}><span>STATUS</span><span style={{ color: C.success, fontWeight: 700 }}>● READY</span></div>
+    </div>
+    <div style={{ position: 'absolute', bottom: 32, left: 24, right: 24 }}>
+      <Pill>回首頁</Pill>
+    </div>
+    <HomeIndicator/>
+  </div>
+);
+
+// ─── More VPN screens ──────────────────────────────────────────────
+
+const VpnPaywall = () => (
+  <div style={{ position: 'absolute', inset: 0, background: C.ink, color: '#fff' }}>
+    <StatusBar/>
+    <div style={{ position: 'absolute', top: 56, right: 16, width: 32, height: 32, borderRadius: 16, background: 'rgba(255,255,255,0.12)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 15 }}>
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2"><path d="M5 5l14 14M19 5L5 19"/></svg>
+    </div>
+    <div style={{ position: 'absolute', top: 120, left: 24, right: 24 }}>
+      <div style={{ fontSize: 11, color: C.sunset, fontFamily: 'JetBrains Mono, monospace', letterSpacing: '0.24em', fontWeight: 700 }}>SUNSET VPN</div>
+      <div style={{ fontFamily: 'Mona Sans, system-ui', fontWeight: 900, fontSize: 40, color: '#fff', letterSpacing: '-0.045em', lineHeight: 1.05, marginTop: 12 }}>解鎖<br/>全球加密<span style={{ color: C.sunset }}>.</span></div>
+    </div>
+    <div style={{ position: 'absolute', top: 280, left: 24, right: 24, display: 'flex', flexDirection: 'column', gap: 10 }}>
+      {[
+        '80 國伺服器 · 隨選隨連',
+        'AES-256 軍規加密',
+        'Kill Switch · Split Tunneling',
+        '無流量上限 · 不留紀錄',
+      ].map((t, i) => (
+        <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 14 }}>
+          <div style={{ width: 16, height: 16, borderRadius: 8, background: C.sunset, display: 'flex', alignItems: 'center', justifyContent: 'center' }}><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="3" strokeLinecap="round"><path d="M5 13l4 4L19 7"/></svg></div>
+          <span>{t}</span>
+        </div>
+      ))}
+    </div>
+    <div style={{ position: 'absolute', top: 470, left: 24, right: 24, padding: 18, background: 'rgba(255,255,255,0.06)', borderRadius: 16, border: `2px solid ${C.sunset}` }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <div>
+          <div style={{ fontSize: 11, color: C.sunset, fontFamily: 'JetBrains Mono, monospace', letterSpacing: '0.16em', fontWeight: 700 }}>BEST VALUE</div>
+          <div style={{ fontFamily: 'Mona Sans, system-ui', fontWeight: 900, fontSize: 26, marginTop: 4 }}>年訂閱</div>
+        </div>
+        <div style={{ textAlign: 'right' }}>
+          <div style={{ fontFamily: 'JetBrains Mono, monospace', fontSize: 24, fontWeight: 900, color: C.sunset }}>NT$ 89/月</div>
+          <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.6)' }}>NT$ 1,068 / 年</div>
+        </div>
+      </div>
+    </div>
+    <div style={{ position: 'absolute', bottom: 32, left: 24, right: 24 }}>
+      <Pill>30 天免費試用</Pill>
+      <div style={{ marginTop: 10, textAlign: 'center', fontSize: 11, color: 'rgba(255,255,255,0.5)' }}>到期前可取消 · 不扣款</div>
+    </div>
+    <HomeIndicator color="rgba(255,255,255,0.3)"/>
+  </div>
+);
+
+const VpnSubscribed = () => (
+  <div style={{ position: 'absolute', inset: 0, background: `linear-gradient(180deg, ${C.peach}, ${C.cream})` }}>
+    <StatusBar/>
+    <div style={{ position: 'absolute', top: '24%', left: 0, right: 0, textAlign: 'center' }}>
+      <div style={{ width: 96, height: 96, borderRadius: 48, background: C.success, margin: '0 auto', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 12px 30px rgba(153,221,75,0.4)' }}>
+        <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M5 13l4 4L19 7"/></svg>
+      </div>
+      <div style={{ fontFamily: 'Mona Sans, system-ui', fontWeight: 900, fontSize: 32, color: C.ink, marginTop: 32, letterSpacing: '-0.045em' }}>訂閱成功<span style={{ color: C.sunset }}>.</span></div>
+      <div style={{ fontSize: 13, color: C.muted, marginTop: 10 }}>30 天免費試用已啟動</div>
+    </div>
+    <div style={{ position: 'absolute', bottom: 130, left: 24, right: 24, padding: 14, background: '#fff', borderRadius: 16 }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: C.muted, fontFamily: 'JetBrains Mono, monospace', letterSpacing: '0.08em' }}><span>PLAN</span><span style={{ fontWeight: 700, color: C.ink }}>ANNUAL</span></div>
+      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: C.muted, fontFamily: 'JetBrains Mono, monospace', letterSpacing: '0.08em', marginTop: 8 }}><span>NEXT BILL</span><span style={{ fontWeight: 700, color: C.ink }}>2026/05/27</span></div>
+    </div>
+    <div style={{ position: 'absolute', bottom: 32, left: 24, right: 24 }}>
+      <Pill>開始使用 VPN</Pill>
+    </div>
+    <HomeIndicator/>
+  </div>
+);
+
+const VpnDetail = () => (
+  <div style={{ position: 'absolute', inset: 0, background: C.paper }}>
+    <StatusBar/>
+    <NavBar title="東京 · Tokyo"/>
+    <div style={{ position: 'absolute', top: 116, left: 0, right: 0, textAlign: 'center' }}>
+      <Flag code="JP" size={56}/>
+      <div style={{ fontFamily: 'Mona Sans, system-ui', fontWeight: 900, fontSize: 30, color: C.ink, marginTop: 14, letterSpacing: '-0.045em' }}>日本 · Tokyo</div>
+      <div style={{ fontSize: 11, color: C.muted, marginTop: 6, fontFamily: 'JetBrains Mono, monospace', letterSpacing: '0.16em' }}>JP-TYO-01 · WIREGUARD</div>
+    </div>
+    <div style={{ position: 'absolute', top: 320, left: 20, right: 20, padding: 16, background: '#fff', borderRadius: 16 }}>
+      {[
+        { k: 'PING', v: '24 MS', g: C.success },
+        { k: 'SPEED', v: '128 MBPS', g: C.success },
+        { k: 'LOAD', v: '32%', g: C.success },
+        { k: 'PROTOCOL', v: 'WIREGUARD', g: C.ink },
+      ].map((s, i) => (
+        <div key={i} style={{ display: 'flex', justifyContent: 'space-between', padding: '10px 0', borderTop: i > 0 ? '1px solid rgba(0,0,0,0.06)' : 'none', alignItems: 'center' }}>
+          <div style={{ fontSize: 11, color: C.muted, fontFamily: 'JetBrains Mono, monospace', letterSpacing: '0.16em' }}>{s.k}</div>
+          <div style={{ fontSize: 14, fontWeight: 700, color: s.g, fontFamily: 'JetBrains Mono, monospace' }}>{s.v}</div>
+        </div>
+      ))}
+    </div>
+    <div style={{ position: 'absolute', bottom: 32, left: 20, right: 20 }}>
+      <Pill>連線到此節點</Pill>
+    </div>
+    <HomeIndicator/>
+  </div>
+);
+
+const VpnSwitch = () => (
+  <div style={{ position: 'absolute', inset: 0, background: `linear-gradient(180deg, ${C.cream}, ${C.peach})` }}>
+    <StatusBar/>
+    <NavBar title=""/>
+    <div style={{ position: 'absolute', top: '28%', left: 0, right: 0, display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 24 }}>
+      <div style={{ textAlign: 'center', opacity: 0.5 }}>
+        <Flag code="JP" size={40}/>
+        <div style={{ fontSize: 12, color: C.muted, marginTop: 8, fontFamily: 'JetBrains Mono, monospace' }}>TOKYO</div>
+      </div>
+      <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke={C.sunset} strokeWidth="2" strokeLinecap="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+      <div style={{ textAlign: 'center' }}>
+        <Flag code="US" size={40}/>
+        <div style={{ fontSize: 12, color: C.ink, marginTop: 8, fontFamily: 'JetBrains Mono, monospace', fontWeight: 700 }}>SF</div>
+      </div>
+    </div>
+    <div style={{ position: 'absolute', top: '52%', left: 0, right: 0, textAlign: 'center' }}>
+      <div style={{ fontSize: 11, color: C.sunset, fontFamily: 'JetBrains Mono, monospace', letterSpacing: '0.24em', fontWeight: 700 }}>SWITCHING</div>
+      <div style={{ fontFamily: 'Mona Sans, system-ui', fontWeight: 900, fontSize: 24, color: C.ink, marginTop: 10, letterSpacing: '-0.04em' }}>切換到舊金山<span style={{ color: C.sunset }}>.</span></div>
+      <div style={{ fontSize: 13, color: C.muted, marginTop: 10, fontFamily: 'JetBrains Mono, monospace' }}>重新建立加密通道</div>
+    </div>
+    <HomeIndicator/>
+  </div>
+);
+
+const VpnAdvanced = () => (
+  <div style={{ position: 'absolute', inset: 0, background: C.paper }}>
+    <StatusBar/>
+    <NavBar title="進階設定"/>
+    <div style={{ position: 'absolute', top: 116, left: 20, right: 20, display: 'flex', flexDirection: 'column', gap: 8 }}>
+      {[
+        { t: 'Auto Connect',     s: '不安全 Wi-Fi 自動連 VPN', on: true },
+        { t: 'Kill Switch',      s: 'VPN 斷線封鎖所有流量',     on: true },
+        { t: 'Split Tunneling',  s: '指定 App 走 VPN',          on: false },
+        { t: 'Trusted Networks', s: '信任 Wi-Fi 自動關 VPN',    on: false },
+        { t: 'Multi-hop',        s: '雙重加密(進階)',          on: false },
+      ].map((r, i) => (
+        <div key={i} style={{ height: 64, borderRadius: 16, background: '#fff', display: 'flex', alignItems: 'center', padding: '0 16px', gap: 12 }}>
+          <div style={{ flex: 1 }}>
+            <div style={{ fontSize: 14, fontWeight: 700, color: C.ink }}>{r.t}</div>
+            <div style={{ fontSize: 11, color: C.muted, marginTop: 3 }}>{r.s}</div>
+          </div>
+          <div style={{ width: 44, height: 26, borderRadius: 13, background: r.on ? C.success : 'rgba(0,0,0,0.15)', position: 'relative' }}>
+            <div style={{ position: 'absolute', top: 2, left: r.on ? 20 : 2, width: 22, height: 22, borderRadius: 11, background: '#fff', boxShadow: '0 2px 4px rgba(0,0,0,0.15)', transition: 'left 200ms' }}/>
+          </div>
+        </div>
+      ))}
+    </div>
+    <HomeIndicator/>
+  </div>
+);
+
+// ─── eSIM lifecycle management ─────────────────────────────────────
+
+const EsimManage = () => (
+  <div style={{ position: 'absolute', inset: 0, background: C.paper }}>
+    <StatusBar/>
+    <NavBar title="我的 eSIM"/>
+    <div style={{ position: 'absolute', top: 116, left: 20, right: 20, display: 'flex', gap: 4, padding: 4, background: 'rgba(0,0,0,0.04)', borderRadius: 100 }}>
+      <div style={{ flex: 1, padding: '8px', borderRadius: 100, background: '#fff', textAlign: 'center', fontSize: 12, fontWeight: 700, color: C.ink, boxShadow: '0 1px 3px rgba(0,0,0,0.06)' }}>使用中 · 1</div>
+      <div style={{ flex: 1, padding: '8px', textAlign: 'center', fontSize: 12, color: C.muted }}>已過期</div>
+    </div>
+    <div style={{ position: 'absolute', top: 180, left: 20, right: 20, padding: 16, background: '#fff', borderRadius: 16 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+        <Flag code="JP" size={36}/>
+        <div style={{ flex: 1 }}>
+          <div style={{ fontSize: 15, fontWeight: 700, color: C.ink }}>日本 · 3 GB</div>
+          <div style={{ fontSize: 11, color: C.muted, marginTop: 3, fontFamily: 'JetBrains Mono, monospace' }}>15 DAYS · DOCOMO · 5G</div>
+        </div>
+        <div style={{ padding: '4px 10px', borderRadius: 100, background: 'rgba(153,221,75,0.12)', fontSize: 10, fontWeight: 700, color: C.success, fontFamily: 'JetBrains Mono, monospace', letterSpacing: '0.06em' }}>● ACTIVE</div>
+      </div>
+      <div style={{ marginTop: 14 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: C.muted, fontFamily: 'JetBrains Mono, monospace', marginBottom: 6 }}><span>1.5 GB / 3 GB</span><span>7 DAYS LEFT</span></div>
+        <div style={{ height: 6, borderRadius: 3, background: 'rgba(0,0,0,0.06)', overflow: 'hidden' }}>
+          <div style={{ width: '50%', height: '100%', background: C.sunset }}/>
+        </div>
+      </div>
+      <div style={{ marginTop: 14, display: 'flex', gap: 8 }}>
+        <div style={{ flex: 1, height: 36, borderRadius: 100, background: 'rgba(255,90,31,0.1)', color: C.sunset, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 700 }}>加購流量</div>
+        <div style={{ flex: 1, height: 36, borderRadius: 100, background: 'rgba(0,0,0,0.04)', color: C.ink, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 600 }}>分享</div>
+      </div>
+    </div>
+    <HomeIndicator/>
+  </div>
+);
+
+const EsimLowData = () => (
+  <div style={{ position: 'absolute', inset: 0, background: `linear-gradient(180deg, ${C.cream} 0%, #ffe5b8 100%)` }}>
+    <StatusBar/>
+    <div style={{ position: 'absolute', top: 44, left: 16, right: 16, height: 40, borderRadius: 100, background: 'rgba(255,181,59,0.18)', border: `1px solid #FFB53B55`, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, fontSize: 12, fontWeight: 700, color: '#FFB53B', fontFamily: 'JetBrains Mono, monospace', letterSpacing: '0.06em', zIndex: 15 }}>
+      ⚠ 流量剩 10% · 建議加購
+    </div>
+    <div style={{ position: 'absolute', top: 130, left: 0, right: 0, textAlign: 'center' }}>
+      <Flag code="JP" size={56}/>
+      <div style={{ fontFamily: 'Mona Sans, system-ui', fontWeight: 900, fontSize: 32, color: C.ink, marginTop: 14, letterSpacing: '-0.045em' }}>流量快用完<span style={{ color: C.sunset }}>.</span></div>
+      <div style={{ fontSize: 13, color: C.muted, marginTop: 8 }}>已用 2.7 / 3 GB · 還剩 5 天</div>
+    </div>
+    <div style={{ position: 'absolute', top: 360, left: 20, right: 20, padding: 18, background: '#fff', borderRadius: 16 }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: C.muted, fontFamily: 'JetBrains Mono, monospace', marginBottom: 10 }}><span>2.70 GB</span><span style={{ fontWeight: 700, color: '#FFB53B' }}>10% LEFT</span></div>
+      <div style={{ height: 10, borderRadius: 5, background: 'rgba(0,0,0,0.06)', overflow: 'hidden' }}>
+        <div style={{ width: '90%', height: '100%', background: 'linear-gradient(90deg, #FF5A1F, #FFB53B)' }}/>
+      </div>
+    </div>
+    <div style={{ position: 'absolute', bottom: 32, left: 20, right: 20 }}>
+      <Pill>立即加購流量</Pill>
+      <div style={{ marginTop: 10, textAlign: 'center', fontSize: 12, color: C.muted }}>之後再說</div>
+    </div>
+    <HomeIndicator/>
+  </div>
+);
+
+const EsimTopUp = () => (
+  <div style={{ position: 'absolute', inset: 0, background: C.paper }}>
+    <StatusBar/>
+    <NavBar title="加購流量"/>
+    <div style={{ position: 'absolute', top: 116, left: 20, right: 20 }}>
+      <div style={{ fontFamily: 'Mona Sans, system-ui', fontWeight: 900, fontSize: 28, color: C.ink, letterSpacing: '-0.045em' }}>追加流量<span style={{ color: C.sunset }}>.</span></div>
+      <div style={{ fontSize: 13, color: C.muted, marginTop: 8 }}>不用換新 eSIM · 直接加流量</div>
+    </div>
+    <div style={{ position: 'absolute', top: 220, left: 20, right: 20, display: 'flex', flexDirection: 'column', gap: 10 }}>
+      {[
+        { gb: 1, price: 199 },
+        { gb: 3, price: 499, hot: true },
+        { gb: 5, price: 799, save: '20%' },
+      ].map(p => (
+        <div key={p.gb} style={{ height: 80, borderRadius: 16, background: p.hot ? C.ink : '#fff', color: p.hot ? '#fff' : C.ink, padding: 14, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+          <div>
+            <div style={{ fontFamily: 'Mona Sans, system-ui', fontWeight: 900, fontSize: 30, lineHeight: 1, letterSpacing: '-0.04em' }}>+{p.gb} GB</div>
+            <div style={{ fontSize: 11, opacity: 0.7, marginTop: 4, fontFamily: 'JetBrains Mono, monospace' }}>合併到現有 eSIM</div>
+          </div>
+          <div style={{ textAlign: 'right' }}>
+            {p.hot && <div style={{ display: 'inline-block', padding: '2px 7px', borderRadius: 100, background: C.sunset, fontSize: 9, fontWeight: 700, color: '#fff', fontFamily: 'JetBrains Mono, monospace', letterSpacing: '0.06em' }}>POPULAR</div>}
+            <div style={{ fontFamily: 'JetBrains Mono, monospace', fontSize: 22, fontWeight: 900, marginTop: p.hot ? 6 : 0 }}>NT$ {p.price}</div>
+            {p.save && <div style={{ fontSize: 10, color: C.success, fontWeight: 700 }}>SAVE {p.save}</div>}
+          </div>
+        </div>
+      ))}
+    </div>
+    <div style={{ position: 'absolute', bottom: 32, left: 20, right: 20 }}>
+      <Pill>確認加購</Pill>
+    </div>
+    <HomeIndicator/>
+  </div>
+);
+
+const EsimDataOut = () => (
+  <div style={{ position: 'absolute', inset: 0, background: C.paper }}>
+    <StatusBar/>
+    <NavBar title=""/>
+    <div style={{ position: 'absolute', top: 130, left: 0, right: 0, display: 'flex', justifyContent: 'center' }}>
+      <div style={{ width: 96, height: 96, borderRadius: 48, background: 'rgba(255,83,83,0.12)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+        <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke={C.error} strokeWidth="1.6"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg>
+      </div>
+    </div>
+    <div style={{ position: 'absolute', top: 270, left: 24, right: 24, textAlign: 'center' }}>
+      <div style={{ fontFamily: 'Mona Sans, system-ui', fontWeight: 900, fontSize: 32, color: C.ink, letterSpacing: '-0.045em' }}>流量用完了<span style={{ color: C.sunset }}>.</span></div>
+      <div style={{ fontSize: 13, color: C.muted, marginTop: 10 }}>3 GB 全部用完 · 加購繼續上網</div>
+    </div>
+    <div style={{ position: 'absolute', top: 400, left: 20, right: 20, padding: 14, background: '#fff', borderRadius: 14 }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: C.muted, fontFamily: 'JetBrains Mono, monospace', marginBottom: 8 }}><span>3.00 GB / 3.00 GB</span><span style={{ color: C.error, fontWeight: 700 }}>100%</span></div>
+      <div style={{ height: 8, borderRadius: 4, background: C.error }}/>
+    </div>
+    <div style={{ position: 'absolute', bottom: 32, left: 20, right: 20 }}>
+      <Pill>加購 +3 GB · NT$ 499</Pill>
+      <div style={{ marginTop: 10, textAlign: 'center', fontSize: 12, color: C.muted }}>到家再用 Wi-Fi 就好</div>
+    </div>
+    <HomeIndicator/>
+  </div>
+);
+
+const EsimExpired = () => (
+  <div style={{ position: 'absolute', inset: 0, background: C.paper }}>
+    <StatusBar/>
+    <NavBar title=""/>
+    <div style={{ position: 'absolute', top: 140, left: 0, right: 0, display: 'flex', justifyContent: 'center' }}>
+      <div style={{ position: 'relative' }}>
+        <Flag code="JP" size={56}/>
+        <div style={{ position: 'absolute', inset: 0, background: 'rgba(0,0,0,0.4)', borderRadius: 4, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.5"><path d="M5 5l14 14M19 5L5 19"/></svg>
+        </div>
+      </div>
+    </div>
+    <div style={{ position: 'absolute', top: 250, left: 24, right: 24, textAlign: 'center' }}>
+      <div style={{ display: 'inline-block', padding: '4px 12px', borderRadius: 100, background: 'rgba(0,0,0,0.06)', fontSize: 10, fontWeight: 700, color: C.muted, fontFamily: 'JetBrains Mono, monospace', letterSpacing: '0.16em', marginBottom: 16 }}>EXPIRED</div>
+      <div style={{ fontFamily: 'Mona Sans, system-ui', fontWeight: 900, fontSize: 30, color: C.ink, letterSpacing: '-0.045em' }}>日本 eSIM 已過期<span style={{ color: C.sunset }}>.</span></div>
+      <div style={{ fontSize: 13, color: C.muted, marginTop: 10 }}>15 天用完了 · 旅程結束</div>
+    </div>
+    <div style={{ position: 'absolute', top: 410, left: 20, right: 20, padding: 14, background: 'rgba(0,0,0,0.04)', borderRadius: 14 }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: C.muted, fontFamily: 'JetBrains Mono, monospace' }}><span>USED</span><span style={{ fontWeight: 700, color: C.ink }}>2.85 / 3 GB</span></div>
+      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: C.muted, fontFamily: 'JetBrains Mono, monospace', marginTop: 6 }}><span>FROM</span><span>2026/04/12</span></div>
+      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: C.muted, fontFamily: 'JetBrains Mono, monospace', marginTop: 6 }}><span>EXPIRED</span><span>2026/04/27</span></div>
+    </div>
+    <div style={{ position: 'absolute', bottom: 32, left: 20, right: 20 }}>
+      <Pill>再買一次</Pill>
+      <div style={{ marginTop: 10, height: 48, borderRadius: 100, background: 'rgba(0,0,0,0.04)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 14, color: C.muted, fontWeight: 600 }}>刪除這張 eSIM</div>
+    </div>
+    <HomeIndicator/>
+  </div>
+);
+
+const EsimRefund = () => (
+  <div style={{ position: 'absolute', inset: 0, background: C.paper }}>
+    <StatusBar/>
+    <NavBar title="退款政策"/>
+    <div style={{ position: 'absolute', top: 116, left: 20, right: 20 }}>
+      <div style={{ fontFamily: 'Mona Sans, system-ui', fontWeight: 900, fontSize: 26, color: C.ink, letterSpacing: '-0.045em' }}>退款規則<span style={{ color: C.sunset }}>.</span></div>
+    </div>
+    <div style={{ position: 'absolute', top: 196, left: 20, right: 20, display: 'flex', flexDirection: 'column', gap: 10 }}>
+      {[
+        { state: '未啟用',          amount: '全額退款', color: C.success, sub: '30 秒自動處理' },
+        { state: '啟用 < 24h',      amount: '50% 退款', color: '#FFB53B', sub: '客服 1-2 天' },
+        { state: '啟用 > 24h',      amount: '不退款',    color: C.error,   sub: '可轉客服個案' },
+      ].map((r, i) => (
+        <div key={i} style={{ padding: 14, borderRadius: 14, background: '#fff', display: 'flex', alignItems: 'center', gap: 12, border: `1px solid ${r.color}30` }}>
+          <div style={{ width: 8, height: 48, borderRadius: 4, background: r.color }}/>
+          <div style={{ flex: 1 }}>
+            <div style={{ fontSize: 13, fontWeight: 700, color: C.ink }}>{r.state}</div>
+            <div style={{ fontSize: 11, color: C.muted, marginTop: 3 }}>{r.sub}</div>
+          </div>
+          <div style={{ fontFamily: 'Mona Sans, system-ui', fontWeight: 900, fontSize: 16, color: r.color, letterSpacing: '-0.02em' }}>{r.amount}</div>
+        </div>
+      ))}
+    </div>
+    <div style={{ position: 'absolute', top: 458, left: 20, right: 20, padding: 12, background: 'rgba(0,0,0,0.04)', borderRadius: 12, fontSize: 11, color: C.muted, lineHeight: 1.6 }}>
+      退款退回原付款方式 · 5-10 工作天 · 優惠折抵不退現金
+    </div>
+    <div style={{ position: 'absolute', bottom: 32, left: 20, right: 20 }}>
+      <Pill>申請退款</Pill>
+      <div style={{ marginTop: 10, textAlign: 'center', fontSize: 12, color: C.muted }}>我再想想</div>
+    </div>
+    <HomeIndicator/>
+  </div>
+);
+
+const EsimRefundDone = () => (
+  <div style={{ position: 'absolute', inset: 0, background: `linear-gradient(180deg, ${C.peach}, ${C.cream})` }}>
+    <StatusBar/>
+    <div style={{ position: 'absolute', top: '24%', left: 0, right: 0, textAlign: 'center' }}>
+      <div style={{ width: 96, height: 96, borderRadius: 48, background: C.success, margin: '0 auto', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 12px 30px rgba(153,221,75,0.4)' }}>
+        <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M5 13l4 4L19 7"/></svg>
+      </div>
+      <div style={{ fontFamily: 'Mona Sans, system-ui', fontWeight: 900, fontSize: 32, color: C.ink, marginTop: 32, letterSpacing: '-0.045em' }}>退款已處理<span style={{ color: C.sunset }}>.</span></div>
+      <div style={{ fontSize: 13, color: C.muted, marginTop: 10 }}>NT$ 599 · 5-10 工作天到帳</div>
+    </div>
+    <div style={{ position: 'absolute', bottom: 130, left: 24, right: 24, padding: 14, background: '#fff', borderRadius: 14 }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: C.muted, fontFamily: 'JetBrains Mono, monospace' }}><span>METHOD</span><span style={{ fontWeight: 700, color: C.ink }}>VISA •••• 4242</span></div>
+      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: C.muted, fontFamily: 'JetBrains Mono, monospace', marginTop: 8 }}><span>REF</span><span>RF-2026-0427-8472</span></div>
+    </div>
+    <div style={{ position: 'absolute', bottom: 32, left: 24, right: 24 }}>
+      <Pill>回首頁</Pill>
+    </div>
+    <HomeIndicator/>
+  </div>
+);
+
+// ─── VPN AD-Reward 30-min Free flow (7 screens) ────────────────────
+
+const VpnAdLock = () => (
+  <div style={{ position: 'absolute', inset: 0, background: C.paper }}>
+    <StatusBar/>
+    <NavBar title="VPN"/>
+    <div style={{ position: 'absolute', top: 110, left: 0, right: 0, textAlign: 'center' }}>
+      <div style={{ width: 96, height: 96, borderRadius: 48, background: 'rgba(0,0,0,0.06)', margin: '0 auto', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+        <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke={C.muted} strokeWidth="1.6"><rect x="4" y="11" width="16" height="11" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+      </div>
+    </div>
+    <div style={{ position: 'absolute', top: 240, left: 24, right: 24, textAlign: 'center' }}>
+      <div style={{ fontFamily: 'Mona Sans, system-ui', fontWeight: 900, fontSize: 28, color: C.ink, letterSpacing: '-0.045em' }}>解鎖 VPN<span style={{ color: C.sunset }}>.</span></div>
+      <div style={{ fontSize: 13, color: C.muted, marginTop: 10 }}>看一支廣告 · 立即免費用 30 分鐘</div>
+    </div>
+    <div style={{ position: 'absolute', top: 340, left: 20, right: 20, padding: 18, background: '#fff', borderRadius: 18, border: `2px solid ${C.sunset}`, boxShadow: '0 8px 20px rgba(255,90,31,0.12)' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+        <div style={{ width: 44, height: 44, borderRadius: 14, background: C.peach, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <svg width="22" height="22" viewBox="0 0 24 24"><polygon points="6 4 20 12 6 20 6 4" fill={C.sunset}/></svg>
+        </div>
+        <div style={{ flex: 1 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+            <div style={{ fontSize: 15, fontWeight: 700, color: C.ink }}>免費 30 分鐘</div>
+            <div style={{ padding: '2px 7px', borderRadius: 100, background: C.sunset, color: '#fff', fontSize: 9, fontWeight: 700, fontFamily: 'JetBrains Mono, monospace', letterSpacing: '0.06em' }}>FREE</div>
+          </div>
+          <div style={{ fontSize: 11, color: C.muted, marginTop: 3 }}>看一支 30 秒廣告</div>
+        </div>
+      </div>
+      <div style={{ marginTop: 14 }}><Pill>看廣告解鎖</Pill></div>
+    </div>
+    <div style={{ position: 'absolute', top: 506, left: 20, right: 20, padding: 16, background: 'rgba(0,0,0,0.04)', borderRadius: 16, display: 'flex', alignItems: 'center', gap: 12 }}>
+      <div style={{ width: 40, height: 40, borderRadius: 12, background: C.ink, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="#fff"><path d="M12 3 4 6v6c0 4.5 3.2 8.5 8 9 4.8-.5 8-4.5 8-9V6l-8-3z"/></svg>
+      </div>
+      <div style={{ flex: 1 }}>
+        <div style={{ fontSize: 14, fontWeight: 700, color: C.ink }}>無限訂閱</div>
+        <div style={{ fontSize: 11, color: C.muted, marginTop: 3, fontFamily: 'JetBrains Mono, monospace' }}>NT$ 89/月 · 30 天試</div>
+      </div>
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke={C.muted} strokeWidth="2"><path d="m9 6 6 6-6 6"/></svg>
+    </div>
+    <div style={{ position: 'absolute', bottom: 24, left: 0, right: 0, textAlign: 'center', fontSize: 11, color: C.muted, fontFamily: 'JetBrains Mono, monospace', letterSpacing: '0.08em' }}>每天最多 4 次 · 共 2 小時</div>
+    <HomeIndicator/>
+  </div>
+);
+
+const VpnAdLoading = () => (
+  <div style={{ position: 'absolute', inset: 0, background: C.ink }}>
+    <StatusBar/>
+    <div style={{ position: 'absolute', top: '38%', left: 0, right: 0, textAlign: 'center' }}>
+      <div style={{ width: 80, height: 80, borderRadius: 40, border: `3px solid ${C.sunset}`, borderTopColor: 'transparent', margin: '0 auto', animation: 'spin 1s linear infinite' }}/>
+      <div style={{ fontFamily: 'Mona Sans, system-ui', fontWeight: 900, fontSize: 26, color: '#fff', marginTop: 32, letterSpacing: '-0.045em' }}>廣告載入中<span style={{ color: C.sunset }}>.</span></div>
+      <div style={{ fontSize: 13, color: 'rgba(255,255,255,0.55)', marginTop: 10, fontFamily: 'JetBrains Mono, monospace' }}>稍等 3-5 秒</div>
+    </div>
+    <div style={{ position: 'absolute', bottom: 32, left: 24, right: 24 }}>
+      <div style={{ height: 4, borderRadius: 2, background: 'rgba(255,255,255,0.12)', overflow: 'hidden' }}>
+        <div style={{ width: '60%', height: '100%', background: C.sunset }}/>
+      </div>
+      <div style={{ marginTop: 10, textAlign: 'center', fontSize: 10, color: 'rgba(255,255,255,0.5)', fontFamily: 'JetBrains Mono, monospace', letterSpacing: '0.16em' }}>POWERED BY SUNSET ADS</div>
+    </div>
+    <HomeIndicator color="rgba(255,255,255,0.3)"/>
+  </div>
+);
+
+const VpnAdPlaying = () => (
+  <div style={{ position: 'absolute', inset: 0, background: C.ink }}>
+    <StatusBar/>
+    <div style={{ position: 'absolute', top: 56, left: 16, padding: '4px 10px', borderRadius: 6, background: 'rgba(255,255,255,0.15)', fontSize: 10, fontWeight: 700, color: '#fff', fontFamily: 'JetBrains Mono, monospace', letterSpacing: '0.16em', zIndex: 20 }}>AD</div>
+    <div style={{ position: 'absolute', top: 56, right: 16, padding: '6px 12px', borderRadius: 100, background: 'rgba(255,255,255,0.15)', fontSize: 11, color: '#fff', fontFamily: 'JetBrains Mono, monospace', zIndex: 20 }}>可略過 <strong>00:23</strong></div>
+    <div style={{ position: 'absolute', top: 110, left: 0, right: 0, bottom: 180, background: 'linear-gradient(135deg, #f5905a 0%, #c9281a 50%, #6b4a7a 100%)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: 32 }}>
+      <svg width="100" height="100" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="1.4"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15 15 0 0 1 0 20M12 2a15 15 0 0 0 0 20"/></svg>
+      <div style={{ fontFamily: 'Mona Sans, system-ui', fontWeight: 900, fontSize: 30, color: '#fff', marginTop: 20, letterSpacing: '-0.045em', textAlign: 'center' }}>SunTrip 旅遊保險</div>
+      <div style={{ fontSize: 13, color: 'rgba(255,255,255,0.85)', marginTop: 8, textAlign: 'center' }}>限時 5 折 · 80 國醫療保障</div>
+    </div>
+    <div style={{ position: 'absolute', bottom: 96, left: 16, right: 16, padding: 12, background: 'rgba(255,255,255,0.08)', borderRadius: 12, display: 'flex', alignItems: 'center', gap: 10 }}>
+      <div style={{ width: 32, height: 32, borderRadius: 8, background: 'linear-gradient(135deg, #f5905a, #c9281a)' }}/>
+      <div style={{ flex: 1 }}>
+        <div style={{ fontSize: 12, fontWeight: 700, color: '#fff' }}>SunTrip Travel</div>
+        <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.55)', marginTop: 2, fontFamily: 'JetBrains Mono, monospace' }}>SPONSORED</div>
+      </div>
+      <div style={{ padding: '6px 14px', borderRadius: 100, background: '#fff', fontSize: 12, fontWeight: 700, color: C.ink }}>了解</div>
+    </div>
+    <div style={{ position: 'absolute', bottom: 32, left: 16, right: 16 }}>
+      <div style={{ height: 3, borderRadius: 2, background: 'rgba(255,255,255,0.18)', overflow: 'hidden' }}>
+        <div style={{ width: '23%', height: '100%', background: C.sunset }}/>
+      </div>
+      <div style={{ marginTop: 8, display: 'flex', justifyContent: 'space-between', fontSize: 10, color: 'rgba(255,255,255,0.55)', fontFamily: 'JetBrains Mono, monospace' }}><span>00:07</span><span>00:30</span></div>
+    </div>
+    <HomeIndicator color="rgba(255,255,255,0.3)"/>
+  </div>
+);
+
+const VpnAdReward = () => (
+  <div style={{ position: 'absolute', inset: 0, background: C.peach }}>
+    <StatusBar/>
+    <svg width="100%" height="200" viewBox="0 0 360 200" style={{ position: 'absolute', top: 60, left: 0 }}>
+      {Array.from({length: 16}).map((_, i) => {
+        const x = 20 + (i * 21) % 320;
+        const y = 20 + (i * 33) % 160;
+        const c = [C.sunset, C.success, C.info, '#fff'][i % 4];
+        const r = 3 + (i % 3);
+        return <rect key={i} x={x} y={y} width={r*2} height={r} fill={c} transform={`rotate(${(i*47)%90} ${x+r} ${y+r/2})`} opacity={0.85}/>;
+      })}
+    </svg>
+    <div style={{ position: 'absolute', top: 110, left: 0, right: 0, display: 'flex', justifyContent: 'center' }}>
+      <div style={{ width: 110, height: 110, borderRadius: 55, background: C.success, display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 16px 40px rgba(153,221,75,0.4)' }}>
+        <svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M5 13l4 4L19 7"/></svg>
+      </div>
+    </div>
+    <div style={{ position: 'absolute', top: 240, left: 24, right: 24, textAlign: 'center' }}>
+      <div style={{ fontFamily: 'Mona Sans, system-ui', fontWeight: 900, fontSize: 32, color: C.ink, letterSpacing: '-0.045em' }}>解鎖成功<span style={{ color: C.sunset }}>.</span></div>
+      <div style={{ fontSize: 13, color: C.ink, marginTop: 10 }}>VPN 30 分鐘已解鎖</div>
+    </div>
+    <div style={{ position: 'absolute', top: 366, left: 24, right: 24, padding: 22, background: '#fff', borderRadius: 24, textAlign: 'center', boxShadow: '0 12px 30px rgba(0,0,0,0.08)' }}>
+      <div style={{ fontSize: 11, color: C.muted, fontFamily: 'JetBrains Mono, monospace', letterSpacing: '0.24em', fontWeight: 700 }}>UNLOCKED FOR</div>
+      <div style={{ fontFamily: 'Mona Sans, system-ui', fontWeight: 900, fontSize: 64, color: C.sunset, letterSpacing: '-0.05em', lineHeight: 1, marginTop: 8 }}>30:00</div>
+      <div style={{ fontSize: 11, color: C.muted, marginTop: 4, fontFamily: 'JetBrains Mono, monospace', letterSpacing: '0.08em' }}>MIN · SEC</div>
+    </div>
+    <div style={{ position: 'absolute', bottom: 32, left: 24, right: 24 }}>
+      <Pill>立即連線</Pill>
+    </div>
+    <HomeIndicator/>
+  </div>
+);
+
+const VpnConnectedTimer = () => (
+  <div style={{ position: 'absolute', inset: 0, background: `linear-gradient(180deg, ${C.cream} 0%, #d4ebbf 100%)` }}>
+    <StatusBar/>
+    <div style={{ position: 'absolute', top: 44, left: 16, right: 16, height: 36, borderRadius: 100, background: 'rgba(153,221,75,0.18)', border: `1px solid #99DD4B55`, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, fontSize: 11, fontWeight: 700, color: C.success, fontFamily: 'JetBrains Mono, monospace', letterSpacing: '0.08em', zIndex: 15 }}>
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke={C.success} strokeWidth="2"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
+      FREE TIER · 28:43 LEFT
+    </div>
+    <div style={{ position: 'absolute', top: 110, left: 0, right: 0, display: 'flex', justifyContent: 'center' }}>
+      <div style={{ width: 180, height: 180, borderRadius: 90, background: C.success, display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 12px 40px rgba(153,221,75,0.4)' }}>
+        <svg width="90" height="90" viewBox="0 0 24 24" fill="#fff"><path d="M12 3 4 6v6c0 4.5 3.2 8.5 8 9 4.8-.5 8-4.5 8-9V6l-8-3z"/></svg>
+      </div>
+    </div>
+    <div style={{ position: 'absolute', top: 320, left: 0, right: 0, textAlign: 'center' }}>
+      <div style={{ fontFamily: 'Mona Sans, system-ui', fontWeight: 900, fontSize: 30, color: C.ink, letterSpacing: '-0.045em' }}>已加密<span style={{ color: C.sunset }}>.</span></div>
+      <div style={{ fontSize: 11, color: C.muted, marginTop: 6, fontFamily: 'JetBrains Mono, monospace', letterSpacing: '0.16em' }}>● TOKYO · 24 MS</div>
+    </div>
+    <div style={{ position: 'absolute', top: 416, left: 20, right: 20, padding: 16, background: '#fff', borderRadius: 16, display: 'flex', justifyContent: 'space-between' }}>
+      <div>
+        <div style={{ fontSize: 10, color: C.muted, fontFamily: 'JetBrains Mono, monospace', letterSpacing: '0.16em' }}>TIME LEFT</div>
+        <div style={{ fontFamily: 'Mona Sans, system-ui', fontWeight: 900, fontSize: 30, color: C.success, letterSpacing: '-0.04em', lineHeight: 1, marginTop: 4 }}>28:43</div>
+      </div>
+      <div style={{ width: 1, height: 56, background: 'rgba(0,0,0,0.06)' }}/>
+      <div style={{ textAlign: 'right' }}>
+        <div style={{ fontSize: 10, color: C.muted, fontFamily: 'JetBrains Mono, monospace', letterSpacing: '0.16em' }}>YOUR IP</div>
+        <div style={{ fontSize: 12, fontWeight: 700, color: C.ink, marginTop: 4, fontFamily: 'JetBrains Mono, monospace' }}>203.104.•••</div>
+      </div>
+    </div>
+    <div style={{ position: 'absolute', bottom: 32, left: 20, right: 20 }}>
+      <Pill>再看廣告 +30 分</Pill>
+      <div style={{ marginTop: 10, height: 48, borderRadius: 100, border: `1.5px solid ${C.ink}`, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 14, fontWeight: 600, color: C.ink }}>升級無限訂閱</div>
+    </div>
+    <HomeIndicator/>
+  </div>
+);
+
+const VpnTimerExpiring = () => (
+  <div style={{ position: 'absolute', inset: 0, background: `linear-gradient(180deg, ${C.cream} 0%, #ffe5b8 100%)` }}>
+    <StatusBar/>
+    <div style={{ position: 'absolute', top: 44, left: 16, right: 16, height: 36, borderRadius: 100, background: 'rgba(255,181,59,0.2)', border: '1px solid #FFB53B55', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, fontSize: 11, fontWeight: 700, color: '#FFB53B', fontFamily: 'JetBrains Mono, monospace', zIndex: 15 }}>
+      ⚠ 剩 04:32 · 看廣告再續 30 分?
+    </div>
+    <div style={{ position: 'absolute', top: 110, left: 0, right: 0, display: 'flex', justifyContent: 'center' }}>
+      <div style={{ width: 180, height: 180, borderRadius: 90, background: '#FFB53B', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 12px 40px rgba(255,181,59,0.4)' }}>
+        <svg width="90" height="90" viewBox="0 0 24 24" fill="#fff"><path d="M12 3 4 6v6c0 4.5 3.2 8.5 8 9 4.8-.5 8-4.5 8-9V6l-8-3z"/></svg>
+      </div>
+    </div>
+    <div style={{ position: 'absolute', top: 320, left: 0, right: 0, textAlign: 'center' }}>
+      <div style={{ fontFamily: 'Mona Sans, system-ui', fontWeight: 900, fontSize: 30, color: C.ink, letterSpacing: '-0.045em' }}>快沒時間了<span style={{ color: C.sunset }}>.</span></div>
+      <div style={{ fontSize: 13, color: C.muted, marginTop: 8 }}>再看支廣告 · 或升級無限</div>
+    </div>
+    <div style={{ position: 'absolute', top: 416, left: 20, right: 20, padding: 16, background: '#fff', borderRadius: 16, textAlign: 'center' }}>
+      <div style={{ fontSize: 10, color: C.muted, fontFamily: 'JetBrains Mono, monospace', letterSpacing: '0.16em' }}>TIME LEFT</div>
+      <div style={{ fontFamily: 'Mona Sans, system-ui', fontWeight: 900, fontSize: 48, color: '#FFB53B', letterSpacing: '-0.05em', lineHeight: 1, marginTop: 6 }}>04:32</div>
+    </div>
+    <div style={{ position: 'absolute', bottom: 32, left: 20, right: 20 }}>
+      <Pill>看廣告 +30 分</Pill>
+      <div style={{ marginTop: 10, height: 48, borderRadius: 100, background: C.ink, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 13, fontWeight: 600, color: '#fff' }}>升級無限(NT$ 89)</div>
+    </div>
+    <HomeIndicator/>
+  </div>
+);
+
+const VpnTimerExpired = () => (
+  <div style={{ position: 'absolute', inset: 0, background: C.paper }}>
+    <StatusBar/>
+    <div style={{ position: 'absolute', top: 44, left: 16, right: 16, height: 36, borderRadius: 100, background: 'rgba(255,83,83,0.12)', border: '1px solid #FF535355', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, fontSize: 11, fontWeight: 700, color: C.error, fontFamily: 'JetBrains Mono, monospace', zIndex: 15 }}>
+      VPN 已斷線 · 時間用完
+    </div>
+    <div style={{ position: 'absolute', top: 130, left: 0, right: 0, display: 'flex', justifyContent: 'center' }}>
+      <div style={{ width: 110, height: 110, borderRadius: 55, background: 'rgba(255,83,83,0.12)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+        <svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke={C.error} strokeWidth="1.6"><path d="M12 3 4 6v6c0 4.5 3.2 8.5 8 9 4.8-.5 8-4.5 8-9V6l-8-3z"/><path d="M5 5l14 14"/></svg>
+      </div>
+    </div>
+    <div style={{ position: 'absolute', top: 280, left: 24, right: 24, textAlign: 'center' }}>
+      <div style={{ fontFamily: 'Mona Sans, system-ui', fontWeight: 900, fontSize: 30, color: C.ink, letterSpacing: '-0.045em' }}>30 分鐘到了<span style={{ color: C.sunset }}>.</span></div>
+      <div style={{ fontSize: 13, color: C.muted, marginTop: 10 }}>看廣告再續 / 升級訂閱</div>
+    </div>
+    <div style={{ position: 'absolute', top: 410, left: 20, right: 20, padding: 14, background: 'rgba(0,0,0,0.04)', borderRadius: 14, textAlign: 'center' }}>
+      <div style={{ fontSize: 11, color: C.muted, fontFamily: 'JetBrains Mono, monospace', letterSpacing: '0.16em' }}>TODAY · 1H 30M / 2H</div>
+      <div style={{ marginTop: 8, height: 6, borderRadius: 3, background: 'rgba(0,0,0,0.08)', overflow: 'hidden' }}>
+        <div style={{ width: '75%', height: '100%', background: C.sunset }}/>
+      </div>
+      <div style={{ marginTop: 8, fontSize: 11, color: C.muted, fontFamily: 'JetBrains Mono, monospace' }}>可再解鎖 1 次 · 30 分</div>
+    </div>
+    <div style={{ position: 'absolute', bottom: 32, left: 20, right: 20 }}>
+      <Pill>再看廣告 +30 分</Pill>
+      <div style={{ marginTop: 10, height: 48, borderRadius: 100, background: C.ink, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 13, fontWeight: 600, color: '#fff' }}>升級無限(NT$ 89/月)</div>
+    </div>
+    <HomeIndicator/>
+  </div>
+);
+
+// ─── VPN advanced lifecycle ────────────────────────────────────────
+
+const VpnSpeedTest = () => (
+  <div style={{ position: 'absolute', inset: 0, background: C.paper }}>
+    <StatusBar/>
+    <NavBar title="速度測試"/>
+    <div style={{ position: 'absolute', top: 130, left: 0, right: 0, textAlign: 'center' }}>
+      <div style={{ fontFamily: 'Mona Sans, system-ui', fontWeight: 900, fontSize: 26, color: C.ink, letterSpacing: '-0.045em' }}>東京節點測速<span style={{ color: C.sunset }}>.</span></div>
+    </div>
+    <div style={{ position: 'absolute', top: 220, left: 20, right: 20, display: 'flex', flexDirection: 'column', gap: 12 }}>
+      {[
+        { k: 'PING',      v: '24',  u: 'MS',   color: C.success },
+        { k: 'DOWNLOAD',  v: '128', u: 'MBPS', color: C.success },
+        { k: 'UPLOAD',    v: '42',  u: 'MBPS', color: '#FFB53B' },
+        { k: 'JITTER',    v: '3',   u: 'MS',   color: C.success },
+      ].map((s, i) => (
+        <div key={i} style={{ height: 64, borderRadius: 16, background: '#fff', display: 'flex', alignItems: 'center', padding: '0 16px', justifyContent: 'space-between' }}>
+          <div>
+            <div style={{ fontSize: 10, color: C.muted, fontFamily: 'JetBrains Mono, monospace', letterSpacing: '0.16em', fontWeight: 700 }}>{s.k}</div>
+            <div style={{ fontSize: 13, color: s.color, fontWeight: 700, marginTop: 4 }}>● 良好</div>
+          </div>
+          <div style={{ display: 'flex', alignItems: 'baseline', gap: 6 }}>
+            <div style={{ fontFamily: 'Mona Sans, system-ui', fontWeight: 900, fontSize: 28, color: C.ink, letterSpacing: '-0.04em' }}>{s.v}</div>
+            <div style={{ fontSize: 11, color: C.muted, fontFamily: 'JetBrains Mono, monospace' }}>{s.u}</div>
+          </div>
+        </div>
+      ))}
+    </div>
+    <div style={{ position: 'absolute', bottom: 32, left: 20, right: 20 }}>
+      <Pill>再測一次</Pill>
+    </div>
+    <HomeIndicator/>
+  </div>
+);
+
+const VpnTrustedNet = () => (
+  <div style={{ position: 'absolute', inset: 0, background: C.paper }}>
+    <StatusBar/>
+    <NavBar title="信任網路"/>
+    <div style={{ position: 'absolute', top: 116, left: 20, right: 20 }}>
+      <div style={{ fontFamily: 'Mona Sans, system-ui', fontWeight: 900, fontSize: 26, color: C.ink, letterSpacing: '-0.045em' }}>新增信任 Wi-Fi<span style={{ color: C.sunset }}>.</span></div>
+      <div style={{ fontSize: 13, color: C.muted, marginTop: 8 }}>連到這些網路時 · VPN 自動關閉</div>
+    </div>
+    <div style={{ position: 'absolute', top: 210, left: 20, right: 20, padding: 14, background: '#fff', borderRadius: 16, border: `2px solid ${C.sunset}`, boxShadow: '0 6px 16px rgba(255,90,31,0.12)' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke={C.sunset} strokeWidth="2"><path d="M5 12.55a11 11 0 0 1 14 0M1.42 9a16 16 0 0 1 21.16 0M8.53 16.11a6 6 0 0 1 6.95 0M12 20h.01"/></svg>
+        <div style={{ flex: 1 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+            <div style={{ fontSize: 14, fontWeight: 700, color: C.ink }}>Home_5G</div>
+            <div style={{ padding: '1px 6px', borderRadius: 100, background: C.sunset, color: '#fff', fontSize: 8, fontWeight: 700, fontFamily: 'JetBrains Mono, monospace', letterSpacing: '0.06em' }}>NOW</div>
+          </div>
+          <div style={{ fontSize: 11, color: C.muted, marginTop: 3, fontFamily: 'JetBrains Mono, monospace' }}>已加密 · 訊號強</div>
+        </div>
+        <div style={{ padding: '6px 14px', borderRadius: 100, background: C.sunset, fontSize: 11, fontWeight: 700, color: '#fff' }}>加入信任</div>
+      </div>
+    </div>
+    <div style={{ position: 'absolute', top: 326, left: 20, right: 20 }}>
+      <div style={{ fontSize: 10, fontWeight: 700, letterSpacing: '0.24em', color: C.muted, fontFamily: 'JetBrains Mono, monospace', marginBottom: 8 }}>最近連過</div>
+      <div style={{ background: '#fff', borderRadius: 14, overflow: 'hidden' }}>
+        {['Starbucks_WiFi', 'Airport_Free', 'Office_5G'].map((n, i) => (
+          <div key={n} style={{ height: 48, padding: '0 14px', display: 'flex', alignItems: 'center', gap: 10, borderTop: i > 0 ? '1px solid rgba(0,0,0,0.06)' : 'none' }}>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke={C.muted} strokeWidth="2"><path d="M5 12.55a11 11 0 0 1 14 0M12 20h.01"/></svg>
+            <div style={{ flex: 1, fontSize: 12, color: C.ink, fontWeight: 600 }}>{n}</div>
+            <div style={{ width: 22, height: 22, borderRadius: 11, background: 'rgba(0,0,0,0.06)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke={C.ink} strokeWidth="2.5"><path d="M12 5v14M5 12h14"/></svg>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+    <HomeIndicator/>
+  </div>
+);
+
+const VpnSubExpiring = () => (
+  <div style={{ position: 'absolute', inset: 0, background: C.paper }}>
+    <StatusBar/>
+    <NavBar title="訂閱"/>
+    <div style={{ position: 'absolute', top: 44, left: 16, right: 16, height: 36, borderRadius: 100, background: 'rgba(255,181,59,0.18)', border: '1px solid #FFB53B55', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 11, fontWeight: 700, color: '#FFB53B', fontFamily: 'JetBrains Mono, monospace', zIndex: 15 }}>
+      ⏰ 訂閱 3 天後到期
+    </div>
+    <div style={{ position: 'absolute', top: 130, left: 0, right: 0, textAlign: 'center' }}>
+      <div style={{ fontFamily: 'Mona Sans, system-ui', fontWeight: 900, fontSize: 28, color: C.ink, letterSpacing: '-0.045em' }}>VPN 即將到期<span style={{ color: C.sunset }}>.</span></div>
+      <div style={{ fontSize: 13, color: C.muted, marginTop: 10 }}>不續訂的話 · 4/30 後將斷線</div>
+    </div>
+    <div style={{ position: 'absolute', top: 260, left: 20, right: 20, padding: 18, background: '#fff', borderRadius: 16 }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: C.muted, fontFamily: 'JetBrains Mono, monospace', marginBottom: 8 }}><span>PLAN</span><span style={{ color: C.ink, fontWeight: 700 }}>ANNUAL</span></div>
+      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: C.muted, fontFamily: 'JetBrains Mono, monospace', marginBottom: 8 }}><span>EXPIRES</span><span style={{ color: '#FFB53B', fontWeight: 700 }}>2026/04/30</span></div>
+      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: C.muted, fontFamily: 'JetBrains Mono, monospace' }}><span>RENEW</span><span style={{ color: C.ink, fontWeight: 700 }}>NT$ 1,068</span></div>
+    </div>
+    <div style={{ position: 'absolute', top: 410, left: 20, right: 20, padding: 14, background: 'rgba(255,90,31,0.06)', borderRadius: 14, fontSize: 12, color: C.ink, lineHeight: 1.6 }}>
+      🎁 續訂享 9 折 · NT$ 961 · 限到期前 7 天
+    </div>
+    <div style={{ position: 'absolute', bottom: 32, left: 20, right: 20 }}>
+      <Pill>立即續訂(9 折)</Pill>
+      <div style={{ marginTop: 10, textAlign: 'center', fontSize: 12, color: C.muted }}>不續訂 · 讓它到期</div>
+    </div>
+    <HomeIndicator/>
+  </div>
+);
+
+const VpnCancelRetention = () => (
+  <div style={{ position: 'absolute', inset: 0, background: C.paper }}>
+    <StatusBar/>
+    <NavBar title="取消訂閱"/>
+    <div style={{ position: 'absolute', top: 130, left: 24, right: 24 }}>
+      <div style={{ fontFamily: 'Mona Sans, system-ui', fontWeight: 900, fontSize: 28, color: C.ink, letterSpacing: '-0.045em' }}>先暫停看看?<span style={{ color: C.sunset }}>.</span></div>
+      <div style={{ fontSize: 13, color: C.muted, marginTop: 10 }}>暫停期間不扣款 · 設定保留 · 隨時可繼續</div>
+    </div>
+    <div style={{ position: 'absolute', top: 250, left: 20, right: 20, padding: 16, background: '#fff', borderRadius: 16 }}>
+      {[
+        { t: '不扣款', s: '暫停期間不會收任何費用' },
+        { t: '保留設定', s: 'Trusted Networks · Kill Switch 都留著' },
+        { t: '隨時恢復', s: '想用時一鍵繼續' },
+      ].map((r, i) => (
+        <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '8px 0', borderTop: i > 0 ? '1px solid rgba(0,0,0,0.05)' : 'none' }}>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke={C.sunset} strokeWidth="2"><path d="M5 13l4 4L19 7"/></svg>
+          <div style={{ flex: 1 }}>
+            <div style={{ fontSize: 13, fontWeight: 600, color: C.ink }}>{r.t}</div>
+            <div style={{ fontSize: 11, color: C.muted, marginTop: 2 }}>{r.s}</div>
+          </div>
+        </div>
+      ))}
+    </div>
+    <div style={{ position: 'absolute', top: 416, left: 20, right: 20 }}>
+      <div style={{ fontSize: 10, fontWeight: 700, letterSpacing: '0.16em', color: C.muted, fontFamily: 'JetBrains Mono, monospace', marginBottom: 10 }}>暫停多久</div>
+      <div style={{ display: 'flex', gap: 8 }}>
+        {['1 週', '1 個月', '3 個月', '自訂'].map((t, i) => (
+          <div key={t} style={{ flex: 1, height: 36, borderRadius: 100, background: i === 1 ? C.ink : '#fff', color: i === 1 ? '#fff' : C.ink, border: i === 1 ? 'none' : '1px solid rgba(0,0,0,0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 600 }}>{t}</div>
+        ))}
+      </div>
+    </div>
+    <div style={{ position: 'absolute', bottom: 32, left: 20, right: 20 }}>
+      <Pill>暫停 1 個月</Pill>
+      <div style={{ marginTop: 10, textAlign: 'center', fontSize: 12, color: C.muted }}>還是要取消</div>
+    </div>
+    <HomeIndicator/>
+  </div>
+);
+
+// ═══════════════════════════════════════════════════════════════════
+//  Flow Definitions
+// ═══════════════════════════════════════════════════════════════════
+
+const FLOWS = {
+  esim: {
+    name: 'eSIM 完整生命週期',
+    desc: '註冊 → 購買 → 安裝 → 啟用 → 使用 → 加購 → 用罄 → 過期 → 退款 · 23 步',
+    steps: [
+      // ── 註冊登入
+      { id: 'splash',     name: 'Splash',          screen: Splash,         hint: '啟動畫面' },
+      { id: 'onboarding', name: 'Onboarding',      screen: Onboarding,     hint: '介紹' },
+      { id: 'signin',     name: '登入',             screen: SignIn,         hint: '選登入方式' },
+      // ── 探索選方案
+      { id: 'home',       name: '首頁(idle)',      screen: HomeIdle,       hint: '點 eSIM' },
+      { id: 'hub',        name: '目的地 Hub',       screen: EsimHub,        hint: '選日本' },
+      { id: 'country',    name: '日本行銷',          screen: CountryJP,      hint: '看方案' },
+      { id: 'plans',      name: '方案 list',        screen: PlanList,       hint: '選 3GB' },
+      // ── 結帳付款
+      { id: 'pm',         name: '付款方式',          screen: PaymentMethod,  hint: '選 Visa' },
+      { id: 'checkout',   name: '結帳確認',          screen: Checkout,       hint: '確認' },
+      { id: 'processing', name: '付款處理',          screen: Processing,     hint: '等待' },
+      { id: 'success',    name: '付款成功',          screen: Success,        hint: '繼續' },
+      // ── 安裝啟用
+      { id: 'permission', name: '系統權限',          screen: Permission,     hint: '允許安裝' },
+      { id: 'install',    name: 'QR 安裝',           screen: Install,        hint: '掃 QR' },
+      { id: 'installing', name: '安裝中',            screen: Installing,     hint: '等待' },
+      { id: 'welcome',    name: '啟用成功',          screen: Welcome,        hint: '回首頁' },
+      { id: 'active',     name: '首頁(已啟用)',     screen: HomeEsimActive, hint: '使用中' },
+      // ── 使用管理
+      { id: 'manage',     name: 'eSIM 管理 ✨',     screen: EsimManage,     hint: '看用量' },
+      { id: 'low',        name: '流量低警告 ✨',     screen: EsimLowData,    hint: '90% 用完' },
+      { id: 'topup',      name: '加購流量 ✨',       screen: EsimTopUp,      hint: '+3GB' },
+      { id: 'dataout',    name: '流量用罄 ✨',       screen: EsimDataOut,    hint: '100% 滿了' },
+      { id: 'expired',    name: 'eSIM 過期 ✨',     screen: EsimExpired,    hint: '15 天到了' },
+      // ── 退款流程
+      { id: 'refund',     name: '退款政策 ✨',       screen: EsimRefund,     hint: '看 3 階規則' },
+      { id: 'refunddone', name: '退款完成 ✨',       screen: EsimRefundDone, hint: '5-10 天到帳' },
+    ],
+  },
+  vpn: {
+    name: 'VPN 完整生命週期',
+    desc: '免費(看廣告)+ 付費 雙路線 · 訂閱 → 連線 → 進階 → 管理 · 24 步',
+    steps: [
+      // ── 入口
+      { id: 'home',         name: '首頁(idle)',      screen: HomeVpnIdle,     hint: '點 VPN' },
+      { id: 'hub',          name: 'VPN Hub',          screen: VpnHub,          hint: '入口' },
+      // ── 看廣告免費 30 分流程 ✨
+      { id: 'adlock',       name: 'AD · 鎖定+雙選 ✨', screen: VpnAdLock,       hint: '免費 vs 訂閱' },
+      { id: 'adload',       name: 'AD · 載入中 ✨',   screen: VpnAdLoading,    hint: '載入廣告' },
+      { id: 'adplay',       name: 'AD · 播放中 ✨',   screen: VpnAdPlaying,    hint: '看 30 秒' },
+      { id: 'adreward',     name: 'AD · 解鎖 30 分 ✨', screen: VpnAdReward,   hint: '彩紙慶祝' },
+      { id: 'connectedt',   name: 'AD · 連線中(計時) ✨', screen: VpnConnectedTimer, hint: '28:43 倒數' },
+      { id: 'expiring',     name: 'AD · 快沒時間 ✨', screen: VpnTimerExpiring, hint: '剩 4:32' },
+      { id: 'expired',      name: 'AD · 時間到 ✨',   screen: VpnTimerExpired,  hint: '已斷線' },
+      // ── 訂閱路線
+      { id: 'paywall',      name: 'Paywall',          screen: VpnPaywall,      hint: '30 天試' },
+      { id: 'subscribed',   name: '訂閱成功',          screen: VpnSubscribed,   hint: '開始' },
+      // ── 連線使用
+      { id: 'servers',      name: '伺服器列表',         screen: VpnServers,      hint: '選東京' },
+      { id: 'detail',       name: '伺服器詳情',         screen: VpnDetail,       hint: '看延遲' },
+      { id: 'connecting',   name: '連線中',             screen: VpnConnecting,   hint: '等 2 秒' },
+      { id: 'connected',    name: '已連線',             screen: VpnConnected,    hint: '加密中' },
+      { id: 'switching',    name: '切換伺服器',         screen: VpnSwitch,       hint: '切舊金山' },
+      // ── 進階設定
+      { id: 'advanced',     name: '進階設定',           screen: VpnAdvanced,     hint: 'Kill/Split' },
+      { id: 'speedtest',    name: '速度測試 ✨',       screen: VpnSpeedTest,    hint: '4 指標' },
+      { id: 'trusted',      name: 'Trusted Wi-Fi ✨',  screen: VpnTrustedNet,   hint: '加信任' },
+      // ── 訂閱管理
+      { id: 'subexp',       name: '訂閱即將到期 ✨',    screen: VpnSubExpiring,  hint: '續訂 9 折' },
+      { id: 'cancel',       name: '取消挽回 ✨',        screen: VpnCancelRetention, hint: '改暫停' },
+      { id: 'home-active',  name: '首頁(VPN)',        screen: HomeVpnActive,   hint: '完成' },
+    ],
+  },
+};
+
+// ═══════════════════════════════════════════════════════════════════
+//  App Shell
+// ═══════════════════════════════════════════════════════════════════
+
+function App() {
+  const [flow, setFlow] = React.useState('esim');
+  const [step, setStep] = React.useState(0);
+  const f = FLOWS[flow];
+  const cur = f.steps[step];
+  const Screen = cur.screen;
+
+  const next = () => setStep(s => Math.min(s + 1, f.steps.length - 1));
+  const prev = () => setStep(s => Math.max(0, s - 1));
+  const switchTo = (k) => { setFlow(k); setStep(0); };
+
+  React.useEffect(() => {
+    const onKey = (e) => {
+      if (e.key === 'ArrowRight') next();
+      else if (e.key === 'ArrowLeft') prev();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [flow, step]);
+
+  return (
+    <>
+      <div className="tabs">
+        {Object.entries(FLOWS).map(([k, v]) => (
+          <button key={k} className={`tab ${flow === k ? 'active' : ''}`} onClick={() => switchTo(k)}>
+            {v.name}
+          </button>
+        ))}
+      </div>
+
+      <div className="stage">
+        <button className="nav-btn" onClick={prev} disabled={step === 0}>←</button>
+
+        <div className="phone-wrap" onClick={next}>
+          <div className="phone">
+            <Screen/>
+          </div>
+          <div className="phone-hint">{cur.hint} → 下一步</div>
+        </div>
+
+        <button className="nav-btn" onClick={next} disabled={step === f.steps.length - 1}>→</button>
+
+        <div className="info-panel">
+          <div className="step">STEP {String(step + 1).padStart(2, '0')} / {String(f.steps.length).padStart(2, '0')}</div>
+          <div className="name">{cur.name}</div>
+          <div className="desc">{f.desc}</div>
+          <div className="progress">
+            <div className="progress-fill" style={{ width: `${((step + 1) / f.steps.length) * 100}%` }}/>
+          </div>
+          <div className="progress-text">{cur.id.toUpperCase()}</div>
+        </div>
+      </div>
+
+      <div className="flow-list">
+        {f.steps.map((s, i) => (
+          <div key={s.id} className={`flow-item ${i === step ? 'active' : ''}`} onClick={() => setStep(i)}>
+            <div className="num">{String(i + 1).padStart(2, '0')}</div>
+            <div>{s.name}</div>
+          </div>
+        ))}
+      </div>
+    </>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App/>);
+</script>
+</body>
+</html>
